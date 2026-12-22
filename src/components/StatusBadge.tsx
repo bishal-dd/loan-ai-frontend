@@ -1,20 +1,38 @@
 import type { AppStatus, DocStatus } from "@/lib/api";
 
-const STYLES: Record<DocStatus | AppStatus, { label: string; className: string }> = {
-  queued: { label: "Queued", className: "bg-zinc-100 text-zinc-700" },
-  processing: { label: "Reading…", className: "bg-sky-100 text-sky-800" },
-  needs_review: { label: "Needs review", className: "bg-amber-100 text-amber-900" },
-  ready: { label: "Ready", className: "bg-emerald-100 text-emerald-800" },
-  approved: { label: "Approved", className: "bg-emerald-600 text-white" },
-  rejected: { label: "Rejected", className: "bg-zinc-300 text-zinc-800" },
-  failed: { label: "Failed", className: "bg-red-100 text-red-800" },
-  open: { label: "Open", className: "bg-sky-100 text-sky-800" },
+type Tone = "neutral" | "info" | "warn" | "ok" | "okSolid" | "bad" | "muted";
+
+export const STATUS: Record<DocStatus | AppStatus, { label: string; tone: Tone }> = {
+  queued: { label: "Waiting", tone: "neutral" },
+  processing: { label: "Reading", tone: "info" },
+  needs_review: { label: "Needs check", tone: "warn" },
+  ready: { label: "Looks good", tone: "ok" },
+  approved: { label: "Approved", tone: "okSolid" },
+  rejected: { label: "Rejected", tone: "muted" },
+  failed: { label: "Unreadable", tone: "bad" },
+  open: { label: "In progress", tone: "info" },
 };
 
+const TONES: Record<Tone, string> = {
+  neutral: "bg-subtle text-text-2 ring-border-strong",
+  info: "bg-primary-soft text-primary ring-primary-line",
+  warn: "bg-warn-soft text-warn ring-warn-line",
+  ok: "bg-ok-soft text-ok ring-ok-line",
+  okSolid: "bg-ok text-white ring-ok",
+  bad: "bg-bad-soft text-bad ring-bad-line",
+  muted: "bg-subtle text-text-3 ring-border",
+};
+
+/** Status pill: colour plus a word, never colour alone. */
 export function StatusBadge({ status }: { status: DocStatus | AppStatus }) {
-  const s = STYLES[status];
+  const s = STATUS[status];
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${s.className}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ring-inset ${TONES[s.tone]}`}
+    >
+      {status === "processing" && (
+        <span className="h-1.5 w-1.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden />
+      )}
       {s.label}
     </span>
   );

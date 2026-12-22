@@ -15,21 +15,37 @@ const getServerSnapshot = () => "";
 /** Who is reviewing. Stored in the browser and sent as X-User. Temporary until logins (Phase 4). */
 export function UserBox() {
   const user = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const initials = user
+    .trim()
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]?.toUpperCase())
+    .join("");
 
   return (
-    <label className="flex items-center gap-2 text-sm text-zinc-300">
-      Reviewer
+    <label className="flex items-center gap-2.5 text-sm">
+      <span className="hidden text-text-3 md:inline">Signed in as</span>
+      <span className="sr-only md:hidden">Reviewer name</span>
       <input
         value={user}
         onChange={(e) => {
           localStorage.setItem(USER_KEY, e.target.value);
           listeners.forEach((fn) => fn());
         }}
-        placeholder="e.g. pema.officer"
-        className={`w-40 rounded border bg-zinc-800 px-2 py-1 text-white placeholder:text-zinc-500 ${
-          user ? "border-zinc-600" : "border-amber-400"
+        placeholder="Type your name"
+        className={`w-44 rounded-lg border px-3 py-1.5 font-medium text-text placeholder:font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 ${
+          user ? "border-border bg-surface" : "border-warn-line bg-warn-soft placeholder:text-warn"
         }`}
       />
+      <span
+        aria-hidden
+        className={`grid h-9 w-9 shrink-0 place-items-center rounded-full text-xs font-semibold ${
+          user ? "bg-primary-soft text-primary" : "bg-subtle text-text-3"
+        }`}
+      >
+        {initials || "?"}
+      </span>
     </label>
   );
 }

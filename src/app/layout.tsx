@@ -1,26 +1,40 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ShieldIcon } from "@/components/Icons";
 import { UserBox } from "@/components/UserBox";
 import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Loan document review",
-  description: "Review documents read by GLM-OCR",
+  description: "Read, check and approve loan documents, fully inside the bank",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className="h-full antialiased">
-      <body className="min-h-full flex flex-col">
-        <header className="bg-zinc-900 text-white">
-          <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-3">
-            <Link href="/" className="font-semibold">
-              Loan document review
+      {/* Browser extensions (e.g. ColorZilla adds cz-shortcut-listen) edit <body> before React loads;
+          this ignores those extra attributes on <body> only. Real mismatches inside the app still show. */}
+      <body className="flex min-h-full flex-col" suppressHydrationWarning>
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-surface focus:p-2">
+          Skip to content
+        </a>
+        <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
+          <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-6">
+            <Link href="/" className="flex items-center gap-3 rounded-lg">
+              <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand text-white">
+                <ShieldIcon className="h-5 w-5" />
+              </span>
+              <span className="leading-tight">
+                <span className="block text-[15px] font-semibold tracking-tight">Loan document review</span>
+                <span className="hidden text-xs text-text-3 sm:block">Runs inside the bank. Documents never leave it.</span>
+              </span>
             </Link>
             <UserBox />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-6 py-8">{children}</main>
+        <main id="main" className="mx-auto w-full max-w-[1280px] flex-1 px-6 py-8">
+          {children}
+        </main>
       </body>
     </html>
   );

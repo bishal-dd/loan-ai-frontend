@@ -8,7 +8,7 @@ const MIN = 0.5;
 const MAX = 8;
 
 /** The original document image: scroll to zoom (towards the cursor), drag to pan, rotate, fit. */
-export function ImageViewer({ src, alt }: { src: string; alt: string }) {
+export function ImageViewer({ src, alt, scanning = false }: { src: string; alt: string; scanning?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   const [view, setView] = useState<View>(FIT);
   const [failed, setFailed] = useState(false);
@@ -44,8 +44,8 @@ export function ImageViewer({ src, alt }: { src: string; alt: string }) {
     });
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-lg bg-zinc-800">
-      <div className="flex items-center gap-1 border-b border-zinc-700 px-2 py-1.5 text-sm text-zinc-200">
+    <div className="flex h-full flex-col overflow-hidden rounded-lg bg-viewer">
+      <div className="flex items-center gap-1 border-b border-white/10 px-2 py-1.5 text-sm text-white/85">
         <ToolButton onClick={() => zoomBy(1 / 1.25)} label="Zoom out">−</ToolButton>
         <span className="w-12 text-center tabular-nums">{Math.round(view.scale * 100)}%</span>
         <ToolButton onClick={() => zoomBy(1.25)} label="Zoom in">+</ToolButton>
@@ -55,11 +55,11 @@ export function ImageViewer({ src, alt }: { src: string; alt: string }) {
         <ToolButton onClick={() => setView(FIT)} label="Fit to screen">
           Fit
         </ToolButton>
-        <span className="ml-auto text-xs text-zinc-400">Scroll to zoom · drag to move</span>
+        <span className="ml-auto text-xs text-white/50">Scroll to zoom, drag to move</span>
       </div>
       <div
         ref={box}
-        className={`relative flex-1 touch-none select-none overflow-hidden ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+        className={`relative flex-1 touch-none select-none overflow-hidden ${dragging ? "cursor-grabbing" : "cursor-grab"} ${scanning ? "scanning" : ""}`}
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           drag.current = { x: e.clientX - view.x, y: e.clientY - view.y };
@@ -80,7 +80,7 @@ export function ImageViewer({ src, alt }: { src: string; alt: string }) {
         onDoubleClick={() => setView(FIT)}
       >
         {failed ? (
-          <p className="absolute inset-0 grid place-items-center text-sm text-zinc-400">Could not load the image.</p>
+          <p className="absolute inset-0 grid place-items-center text-sm text-white/60">The image could not be loaded.</p>
         ) : (
           // eslint-disable-next-line @next/next/no-img-element -- served by our own API, no optimisation wanted
           <img
@@ -88,7 +88,7 @@ export function ImageViewer({ src, alt }: { src: string; alt: string }) {
             alt={alt}
             draggable={false}
             onError={() => setFailed(true)}
-            className="absolute inset-0 m-auto max-h-full max-w-full"
+            className="absolute inset-0 m-auto max-h-[calc(100%-2rem)] max-w-[calc(100%-2rem)] shadow-2xl"
             style={{
               transform: `translate(${view.x}px, ${view.y}px) scale(${view.scale}) rotate(${view.rotate}deg)`,
             }}
@@ -101,7 +101,7 @@ export function ImageViewer({ src, alt }: { src: string; alt: string }) {
 
 function ToolButton({ onClick, label, children }: { onClick: () => void; label: string; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} title={label} aria-label={label} className="rounded px-2 py-0.5 hover:bg-zinc-700">
+    <button onClick={onClick} title={label} aria-label={label} className="rounded px-2 py-0.5 hover:bg-white/10">
       {children}
     </button>
   );

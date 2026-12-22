@@ -419,7 +419,9 @@ function DocRow({ d, locked, act }: { d: DocumentSummary; locked: boolean; act: 
               {d.open_flags} value{d.open_flags > 1 ? "s" : ""} to check
             </span>
           ) : d.status === "failed" ? (
-            <span className="text-bad">Couldn&apos;t be read. Try again or upload a clearer photo.</span>
+            <Link href={`/documents/${d.id}`} className="text-bad underline">
+              Couldn&apos;t be read. See why
+            </Link>
           ) : (
             <span className="text-text-3">Uploaded {formatTime(d.created_at)}</span>
           )}

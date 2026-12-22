@@ -28,7 +28,10 @@ export function nextStep(app: Application): Step {
   if (toReview) return { label: `Check ${toReview} document${toReview > 1 ? "s" : ""}`, tone: "todo" };
   if (problems) return { label: `${problems} mismatch${problems > 1 ? "es" : ""} between documents`, tone: "problem" };
   if (missing.length) return { label: `Missing: ${missing.map(docName).join(", ")}`, tone: "todo" };
-  return { label: "Ready for your approval", tone: "ready" };
+  if (!app.eligibility) return { label: "Enter the loan details", tone: "todo" };
+  if (app.eligibility.verdict === "not_eligible") return { label: "Not eligible for this loan", tone: "problem" };
+  if (app.eligibility.verdict === "needs_review") return { label: "Check the eligibility result", tone: "todo" };
+  return { label: "Eligible, ready for your approval", tone: "ready" };
 }
 
 export function docName(t: DocType) {

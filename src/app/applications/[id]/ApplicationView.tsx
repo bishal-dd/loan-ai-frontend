@@ -29,6 +29,7 @@ import {
   type DocumentSummary,
 } from "@/lib/api";
 import { nextStep, REQUIRED_DOCS } from "@/lib/progress";
+import { EligibilityPanel } from "./EligibilityPanel";
 
 const POLL_MS = 1500;
 const IN_PROGRESS = new Set(["queued", "processing"]);
@@ -99,6 +100,7 @@ export function ApplicationView({ initial }: { initial: Application }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-6">
+          {(app.loan || (!locked && app.documents.length > 0)) && <EligibilityPanel app={app} act={act} />}
           <ApplicantSummary docs={app.documents} />
           <section className="card" aria-labelledby="docs-heading">
             <div className="border-b border-border px-5 py-4">
@@ -156,12 +158,13 @@ function Steps({ app }: { app: Application }) {
   const checked = active.length > 0 && active.every((d) => d.status === "approved");
   const consistent = checked && !app.checks.some((c) => c.severity === "error");
   const approved = app.status === "approved";
-  const done = [uploaded, checked, consistent || approved, approved];
+  const decided = !!app.eligibility && app.eligibility.verdict !== "needs_review";
+  const done = [uploaded, checked, consistent || approved, decided || approved, approved];
   const current = done.findIndex((d) => !d);
-  const labels = ["Upload documents", "Check each document", "Compare documents", "Approve the application"];
+  const labels = ["Upload documents", "Check each document", "Compare documents", "Check eligibility", "Approve"];
 
   return (
-    <ol className="grid gap-2 sm:grid-cols-4">
+    <ol className="grid gap-2 sm:grid-cols-5">
       {labels.map((label, i) => {
         const state = done[i] ? "done" : i === current ? "current" : "later";
         return (
@@ -533,7 +536,11 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
   const active = app.documents.filter((d) => d.status !== "rejected");
   const undecided = active.filter((d) => d.status !== "approved");
   const canApprove = active.length > 0 && undecided.length === 0;
+  const canApproveDocs = canApprove;
   const errors = app.checks.filter((c) => c.severity === "error");
+  const failed = (app.eligibility?.rules ?? []).filter((r) => r.status === "fail");
+  const problems = [...errors.map((c) => c.message), ...failed.map((r) => `Not eligible: ${r.message}`)];
+  const ready = canApproveDocs && !!app.loan;
   const hint =
     app.documents.length === 0
       ? "Upload the applicant's documents to begin."
@@ -541,9 +548,11 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
         ? "Every document was rejected."
         : undecided.length > 0
           ? `Check and approve each document first (${undecided.length} left).`
-          : errors.length > 0
-            ? "The documents disagree. You can still approve, with a reason."
-            : "All documents are approved and agree with each other.";
+          : !app.loan
+            ? "Enter the loan details to check eligibility."
+            : problems.length > 0
+              ? "There are open problems. You can still approve, with a reason."
+              : "Documents verified and the applicant is eligible.";
 
   useEffect(() => {
     if (confirming) dialog.current?.showModal();
@@ -558,7 +567,7 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
         await approveApplication(app.id, body);
       } catch (e) {
         // 409 + open cross-document problems: let the officer approve anyway, with a reason for the audit log.
-        if (!overrideReason && e instanceof ApiError && e.status === 409 && errors.length > 0) {
+        if (!overrideReason && e instanceof ApiError && e.status === 409 && problems.length > 0) {
           result.needsReason = true;
           return;
         }
@@ -580,11 +589,11 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
         onChange={(e) => setNote(e.target.value)}
         placeholder="Note for the loan file (optional)"
         aria-label="Note for the loan file"
-        disabled={!canApprove}
+        disabled={!ready}
         rows={2}
         className="input mt-3 resize-none"
       />
-      <button onClick={() => approve()} disabled={!canApprove} className="btn-approve mt-3 w-full py-2.5">
+      <button onClick={() => approve()} disabled={!ready} className="btn-approve mt-3 w-full py-2.5">
         <CheckIcon className="h-4 w-4" />
         Approve application
       </button>
@@ -603,12 +612,12 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
           className="space-y-4 p-6 text-sm"
         >
           <div>
-            <h3 className="text-lg font-semibold">Approve even though the documents disagree?</h3>
-            <p className="mt-1 text-text-2">These mismatches are still open:</p>
+            <h3 className="text-lg font-semibold">Approve despite these problems?</h3>
+            <p className="mt-1 text-text-2">These are still open:</p>
           </div>
           <ul className="space-y-1.5 rounded-lg border border-bad-line bg-bad-soft p-3 text-bad">
-            {errors.map((c, i) => (
-              <li key={i}>{c.message}</li>
+            {problems.map((m, i) => (
+              <li key={i}>{m}</li>
             ))}
           </ul>
           <label className="block space-y-1.5">
@@ -620,7 +629,7 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
               required
               autoFocus
               className="input"
-              placeholder="e.g. Name spelling differs only by transliteration; confirmed with the applicant in person."
+              placeholder="e.g. A guarantor with a steady salary has been added to the loan."
             />
           </label>
           <div className="flex justify-end gap-2">
@@ -681,6 +690,7 @@ const ACTIONS: Record<string, string> = {
   "document.rejected": "Rejected a document",
   "document.reopened": "Reopened a document",
   "field.corrected": "Corrected a field",
+  "loan.updated": "Entered the loan details",
   "flag.resolved": "Marked a flagged value as fine",
 };
 
@@ -745,6 +755,9 @@ function AuditDetails({ details }: { details: Record<string, unknown> }) {
   if (d.filename) parts.push(`${d.filename}`);
   if (d.field && "to" in d) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: “${d.from ?? "empty"}” changed to “${d.to ?? "empty"}”`);
   else if (d.field && d.message) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: ${d.message}`);
+  if (typeof details.amount === "number")
+    parts.push(`Nu. ${details.amount.toLocaleString("en-IN")} over ${Number(details.tenure_months) / 12} years at ${details.annual_rate}%`);
+  if (d.eligibility) parts.push(`Eligibility: ${String(d.eligibility).replace("_", " ")}`);
   if (d.override_reason) parts.push(`Reason: ${d.override_reason}`);
   if (d.note) parts.push(`Note: ${d.note}`);
   if (d.error) parts.push(String(d.error));

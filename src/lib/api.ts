@@ -13,6 +13,8 @@ export type Audit = S["AuditOut"];
 export type AppStatus = S["AppStatus"];
 export type DocStatus = S["DocStatus"];
 export type DocType = S["DocType"];
+export type Eligibility = S["EligibilityOut"];
+export type LoanRequestIn = S["LoanRequestIn"];
 
 export const DOC_TYPE_LABELS: Record<DocType, string> = {
   cid_card: "CID card",
@@ -96,6 +98,10 @@ export const reprocessDocument = (id: string) => api<DocumentOut>(`/documents/${
 
 export const approveApplication = (id: string, body: { note?: string; override_reason?: string }) =>
   api<Application>(`/applications/${id}/approve`, { method: "POST", body });
+
+/** Enter or change the requested loan; the response carries the fresh eligibility result. */
+export const setLoan = (id: string, body: LoanRequestIn) =>
+  api<Application>(`/applications/${id}/loan`, { method: "PUT", body });
 
 export const getAudit = (id: string) => api<Audit[]>(`/applications/${id}/audit`);
 

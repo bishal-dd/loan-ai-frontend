@@ -39,6 +39,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/loan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Loan
+         * @description Enter or change what the applicant asks for; the eligibility check re-runs on every read.
+         */
+        put: operations["set_loan_applications__application_id__loan_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/approve": {
         parameters: {
             query?: never;
@@ -355,6 +375,9 @@ export interface components {
             checks: components["schemas"]["CheckOut"][];
             /** Documents */
             documents: components["schemas"]["DocumentSummary"][];
+            loan?: components["schemas"]["LoanRequestOut"] | null;
+            /** @description Only once the loan details are entered */
+            eligibility?: components["schemas"]["EligibilityOut"] | null;
         };
         /** AuditOut */
         AuditOut: {
@@ -453,6 +476,60 @@ export interface components {
              */
             created_at: string;
         };
+        /** EligibilityOut */
+        EligibilityOut: {
+            /**
+             * Verdict
+             * @enum {string}
+             */
+            verdict: "eligible" | "not_eligible" | "needs_review";
+            /**
+             * Emi
+             * @description Monthly instalment for the requested loan, Nu.
+             */
+            emi: number;
+            /**
+             * Total Emi
+             * @description New EMI plus existing EMIs, Nu.
+             */
+            total_emi: number;
+            /**
+             * Debt Ratio
+             * @description total_emi / net salary
+             */
+            debt_ratio: number | null;
+            /**
+             * Max Loan Amount
+             * @description Largest loan the salary supports at this rate and tenure
+             */
+            max_loan_amount: number | null;
+            /** Net Salary */
+            net_salary: number | null;
+            /** Net Salary Source */
+            net_salary_source: string | null;
+            /** Age */
+            age: number | null;
+            /** Rules */
+            rules: components["schemas"]["EligibilityRuleOut"][];
+            /** Policy */
+            policy: {
+                [key: string]: number;
+            };
+        };
+        /** EligibilityRuleOut */
+        EligibilityRuleOut: {
+            /** Rule */
+            rule: string;
+            /** Label */
+            label: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pass" | "fail" | "review";
+            /** Message */
+            message: string;
+        };
         /** FieldCorrection */
         FieldCorrection: {
             /**
@@ -508,6 +585,59 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /** LoanRequestIn */
+        LoanRequestIn: {
+            /**
+             * Amount
+             * @description Loan amount in Nu.
+             */
+            amount: number;
+            /** Tenure Months */
+            tenure_months: number;
+            /**
+             * Annual Rate
+             * @description Interest rate per year, in percent
+             */
+            annual_rate: number;
+            /**
+             * Existing Emi
+             * @description Nu. per month already paid on other loans
+             * @default 0
+             */
+            existing_emi: number;
+            /** Purpose */
+            purpose?: string | null;
+        };
+        /** LoanRequestOut */
+        LoanRequestOut: {
+            /**
+             * Amount
+             * @description Loan amount in Nu.
+             */
+            amount: number;
+            /** Tenure Months */
+            tenure_months: number;
+            /**
+             * Annual Rate
+             * @description Interest rate per year, in percent
+             */
+            annual_rate: number;
+            /**
+             * Existing Emi
+             * @description Nu. per month already paid on other loans
+             * @default 0
+             */
+            existing_emi: number;
+            /** Purpose */
+            purpose?: string | null;
+            /** Updated By */
+            updated_by: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
         };
         /** ReviewDecision */
         ReviewDecision: {
@@ -620,6 +750,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_loan_applications__application_id__loan_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoanRequestIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

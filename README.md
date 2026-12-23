@@ -27,9 +27,23 @@ pnpm build        # production build
 
 ## Where things are
 
-- `src/app/page.tsx`: applications list
-- `src/app/applications/[id]/`: one application (documents, cross-checks, repayment rating, approve)
-- `src/app/documents/[id]/`: review one document (image beside the extracted fields)
-- `src/lib/api.ts`: API client
+Same layout as the company's other Next.js apps: thin route files, code grouped by feature, TanStack Query for data.
+
+```
+src/
+  app/                    routes only: each page.tsx renders a feature page; layout.tsx, providers.tsx (QueryClient)
+  config/routes.ts        every URL in one place
+  components/ui/          small shared pieces (alert, status-badge, image-viewer, logo) + index.ts
+  features/
+    applications/         list (ApplicationsPage) and one application (ApplicationPage)
+    documents/            review one document (DocumentReviewPage)
+    repayment/            the repayment rating card
+    shared/               UserBox, useAction (one error message per screen)
+  lib/                    api-client.ts (fetch + X-User), api-types.ts (generated), format.ts, cn.ts
+```
+
+Each feature has `api/` (fetch calls), `hooks/` (TanStack Query `useQuery` / `useMutation`; mutations
+invalidate the queries they change, so screens update without a reload), `types/` and `ui/`.
+Screens poll while the model is reading a document, and refetch when shown again.
 
 Fonts are bundled (`@fontsource-variable/inter`), not loaded from Google: the app must build and run offline inside a bank.

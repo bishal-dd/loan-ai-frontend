@@ -97,3 +97,9 @@ export const DownloadIcon = (p: P) => (
     <path d="M12 4v12M7 11l5 5 5-5M5 20h14" />
   </Svg>
 );
+export const SearchIcon = (p: P) => (
+  <Svg {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="M20 20l-4.2-4.2" />
+  </Svg>
+);

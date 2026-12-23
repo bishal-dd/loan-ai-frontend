@@ -20,12 +20,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <header className="sticky top-0 z-30 border-b border-border bg-surface/95 backdrop-blur">
           <div className="mx-auto flex h-16 max-w-[1280px] items-center justify-between gap-4 px-6">
-            <Link href="/" className="flex items-center gap-3 rounded-lg">
+            <Link href="/" className="flex min-w-0 items-center gap-3 rounded-lg">
               <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand text-white">
                 <ShieldIcon className="h-5 w-5" />
               </span>
               <span className="leading-tight">
-                <span className="block text-[15px] font-semibold tracking-tight">Loan document review</span>
+                <span className="block whitespace-nowrap text-[15px] font-semibold tracking-tight">
+                  Loan <span className="hidden sm:inline">document </span>review
+                </span>
                 <span className="hidden text-xs text-text-3 sm:block">AI reads the documents. You make the decision.</span>
               </span>
             </Link>

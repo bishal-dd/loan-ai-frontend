@@ -2,15 +2,11 @@
 
 import { useEffect, useRef, useState } from "react";
 import { AlertIcon, CheckIcon, XIcon } from "@/components/Icons";
+import { RISK } from "@/lib/risk";
 import { formatNu, setLoan, summariseRating, type Application, type Eligibility, type Rating } from "@/lib/api";
 
 type Act = (fn: () => Promise<unknown>) => Promise<boolean>;
 
-export const RISK = {
-  low: { label: "Low risk", pill: "bg-ok-soft text-ok ring-ok-line", bar: "bg-ok" },
-  medium: { label: "Medium risk", pill: "bg-warn-soft text-warn ring-warn-line", bar: "bg-warn" },
-  high: { label: "High risk", pill: "bg-bad-soft text-bad ring-bad-line", bar: "bg-bad" },
-} as const;
 
 const nu = (n: number | null | undefined) => (n == null ? "–" : (formatNu(String(Math.round(n))) ?? "–"));
 /** "25,00,000" / "Nu. 2500000" → 2500000 */

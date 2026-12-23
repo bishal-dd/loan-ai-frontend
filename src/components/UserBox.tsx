@@ -34,7 +34,7 @@ export function UserBox() {
           listeners.forEach((fn) => fn());
         }}
         placeholder="Type your name"
-        className={`w-44 rounded-lg border px-3 py-1.5 font-medium text-text placeholder:font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 ${
+        className={`w-32 rounded-lg sm:w-44 border px-3 py-1.5 font-medium text-text placeholder:font-normal focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 ${
           user ? "border-border bg-surface" : "border-warn-line bg-warn-soft placeholder:text-warn"
         }`}
       />

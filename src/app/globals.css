@@ -44,15 +44,18 @@ body {
   font-feature-settings: "tnum" 1, "cv11" 1; /* numbers line up; single-storey a is easier to read */
 }
 
-:focus-visible {
-  outline: 2px solid var(--color-primary);
-  outline-offset: 2px;
-}
+/* In the base layer, so a component's own focus style (e.g. focus:outline-none + a ring) can override it. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--color-primary);
+    outline-offset: 2px;
+  }
 
-button:not(:disabled),
-[role="button"],
-summary {
-  cursor: pointer;
+  button:not(:disabled),
+  [role="button"],
+  summary {
+    cursor: pointer;
+  }
 }
 
 /* Buttons: one primary action per area, the rest quiet. */

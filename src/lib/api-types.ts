@@ -59,6 +59,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/rating/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarise Rating
+         * @description Ask DeepSeek to explain the current repayment rating, and save it. Does nothing if the saved summary
+         *     already matches the current data. A failure is saved too (the score still shows without a summary).
+         *     WARNING: sends the applicant's details to DeepSeek's cloud API (see app/pipeline/ai_summary.py).
+         */
+        post: operations["summarise_rating_applications__application_id__rating_summary_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/approve": {
         parameters: {
             query?: never;
@@ -378,6 +400,8 @@ export interface components {
             loan?: components["schemas"]["LoanRequestOut"] | null;
             /** @description Only once the loan details are entered */
             eligibility?: components["schemas"]["EligibilityOut"] | null;
+            /** @description Repayment ability; only once the loan details are entered */
+            rating?: components["schemas"]["RatingOut"] | null;
         };
         /** AuditOut */
         AuditOut: {
@@ -639,6 +663,67 @@ export interface components {
              */
             updated_at: string;
         };
+        /** RatingFactorOut */
+        RatingFactorOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Points */
+            points: number;
+            /** Max Points */
+            max_points: number;
+            /** Message */
+            message: string;
+        };
+        /** RatingOut */
+        RatingOut: {
+            /**
+             * Score
+             * @description Repayment ability, 0-100, from the bank's formula (not the AI)
+             */
+            score: number;
+            /**
+             * Risk
+             * @enum {string}
+             */
+            risk: "low" | "medium" | "high";
+            /** Factors */
+            factors: components["schemas"]["RatingFactorOut"][];
+            /**
+             * Caps
+             * @description Why the risk is higher than the score alone says
+             */
+            caps: string[];
+            /**
+             * Bands
+             * @description Score thresholds: low_from, medium_from
+             */
+            bands: {
+                [key: string]: number;
+            };
+            /**
+             * Ai Enabled
+             * @description DeepSeek summaries are switched on (DEEPSEEK_API_KEY set)
+             */
+            ai_enabled: boolean;
+            /**
+             * Summary
+             * @description DeepSeek's explanation, if written
+             */
+            summary?: string | null;
+            /**
+             * Summary Stale
+             * @description No summary yet, or the data changed since it was written
+             */
+            summary_stale: boolean;
+            /** Summary Error */
+            summary_error?: string | null;
+            /** Summary Model */
+            summary_model?: string | null;
+            /** Summary At */
+            summary_at?: string | null;
+        };
         /** ReviewDecision */
         ReviewDecision: {
             /** Note */
@@ -788,6 +873,40 @@ export interface operations {
                 "application/json": components["schemas"]["LoanRequestIn"];
             };
         };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    summarise_rating_applications__application_id__rating_summary_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Successful Response */
             200: {

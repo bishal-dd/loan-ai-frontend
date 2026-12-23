@@ -26,7 +26,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               </span>
               <span className="leading-tight">
                 <span className="block text-[15px] font-semibold tracking-tight">Loan document review</span>
-                <span className="hidden text-xs text-text-3 sm:block">Runs inside the bank. Documents never leave it.</span>
+                <span className="hidden text-xs text-text-3 sm:block">AI reads the documents. You make the decision.</span>
               </span>
             </Link>
             <UserBox />

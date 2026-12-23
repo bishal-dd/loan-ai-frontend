@@ -14,6 +14,7 @@ export type AppStatus = S["AppStatus"];
 export type DocStatus = S["DocStatus"];
 export type DocType = S["DocType"];
 export type Eligibility = S["EligibilityOut"];
+export type Rating = S["RatingOut"];
 export type LoanRequestIn = S["LoanRequestIn"];
 
 export const DOC_TYPE_LABELS: Record<DocType, string> = {
@@ -102,6 +103,10 @@ export const approveApplication = (id: string, body: { note?: string; override_r
 /** Enter or change the requested loan; the response carries the fresh eligibility result. */
 export const setLoan = (id: string, body: LoanRequestIn) =>
   api<Application>(`/applications/${id}/loan`, { method: "PUT", body });
+
+/** Ask DeepSeek to explain the current repayment rating (no-op if the saved summary is still current). */
+export const summariseRating = (id: string) =>
+  api<Application>(`/applications/${id}/rating/summary`, { method: "POST" });
 
 export const getAudit = (id: string) => api<Audit[]>(`/applications/${id}/audit`);
 

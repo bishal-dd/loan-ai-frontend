@@ -29,9 +29,11 @@ export function nextStep(app: Application): Step {
   if (problems) return { label: `${problems} mismatch${problems > 1 ? "es" : ""} between documents`, tone: "problem" };
   if (missing.length) return { label: `Missing: ${missing.map(docName).join(", ")}`, tone: "todo" };
   if (!app.eligibility) return { label: "Enter the loan details", tone: "todo" };
-  if (app.eligibility.verdict === "not_eligible") return { label: "Not eligible for this loan", tone: "problem" };
-  if (app.eligibility.verdict === "needs_review") return { label: "Check the eligibility result", tone: "todo" };
-  return { label: "Eligible, ready for your approval", tone: "ready" };
+  const r = app.rating;
+  if (!r) return { label: "Enter the loan details", tone: "todo" };
+  if (r.risk === "high") return { label: `High repayment risk (${r.score}/100)`, tone: "problem" };
+  if (r.risk === "medium") return { label: `Medium risk (${r.score}/100): check the reasons`, tone: "todo" };
+  return { label: `Low risk (${r.score}/100), ready for your approval`, tone: "ready" };
 }
 
 export function docName(t: DocType) {

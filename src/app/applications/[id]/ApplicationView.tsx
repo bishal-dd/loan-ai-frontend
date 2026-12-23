@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useOnShow } from "@/lib/useOnShow";
 import { AlertIcon, CheckIcon, DownloadIcon, PlusIcon, UploadIcon, XIcon } from "@/components/Icons";
 import { DOC_ICONS, NextStep, slotState, SLOT_WORDS, type SlotState } from "@/components/LoanBits";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -48,6 +49,12 @@ export function ApplicationView({ initial }: { initial: Application }) {
       setError((e as Error).message);
     }
   }, [initial.id]);
+
+  // Coming back from a document's review page (or another tab): show what changed there.
+  useOnShow(() => {
+    refresh();
+    setAuditVersion((v) => v + 1);
+  });
 
   /** Run a write; show its error message, then reload the application and the audit trail. */
   const act = useCallback(
@@ -158,10 +165,10 @@ function Steps({ app }: { app: Application }) {
   const checked = active.length > 0 && active.every((d) => d.status === "approved");
   const consistent = checked && !app.checks.some((c) => c.severity === "error");
   const approved = app.status === "approved";
-  const decided = !!app.eligibility && app.eligibility.verdict !== "needs_review";
+  const decided = !!app.rating && checked && consistent;
   const done = [uploaded, checked, consistent || approved, decided || approved, approved];
   const current = done.findIndex((d) => !d);
-  const labels = ["Upload documents", "Check each document", "Compare documents", "Check eligibility", "Approve"];
+  const labels = ["Upload documents", "Check each document", "Compare documents", "Rate repayment", "Approve"];
 
   return (
     <ol className="grid gap-2 sm:grid-cols-5">
@@ -428,8 +435,13 @@ function DocRow({ d, locked, act }: { d: DocumentSummary; locked: boolean; act: 
         </p>
       </div>
       <StatusBadge status={d.status} />
-      {d.status === "failed" && !locked && (
-        <button onClick={() => act(() => reprocessDocument(d.id))} className="btn-quiet px-3 py-1.5">
+      {/* A misread document can be read again; it replaces the values (and any fixes) on it. */}
+      {(d.status === "failed" || d.status === "needs_review") && !locked && (
+        <button
+          onClick={() => act(() => reprocessDocument(d.id))}
+          className="btn-quiet px-3 py-1.5"
+          title="Ask the model to read this document again"
+        >
           Read again
         </button>
       )}
@@ -541,7 +553,12 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
   const canApproveDocs = canApprove;
   const errors = app.checks.filter((c) => c.severity === "error");
   const failed = (app.eligibility?.rules ?? []).filter((r) => r.status === "fail");
-  const problems = [...errors.map((c) => c.message), ...failed.map((r) => `Not eligible: ${r.message}`)];
+  const highRisk = app.rating?.risk === "high";
+  const problems = [
+    ...errors.map((c) => c.message),
+    ...failed.map((r) => `Fails a lending rule: ${r.message}`),
+    ...(highRisk && app.rating ? [`High repayment risk (score ${app.rating.score}/100)`] : []),
+  ];
   const ready = canApproveDocs && !!app.loan;
   const hint =
     app.documents.length === 0
@@ -551,10 +568,10 @@ function ApprovePanel({ app, act }: { app: Application; act: Act }) {
         : undecided.length > 0
           ? `Check and approve each document first (${undecided.length} left).`
           : !app.loan
-            ? "Enter the loan details to check eligibility."
+            ? "Enter the loan details to rate repayment ability."
             : problems.length > 0
               ? "There are open problems. You can still approve, with a reason."
-              : "Documents verified and the applicant is eligible.";
+              : `Documents verified. Repayment risk: ${app.rating?.risk ?? "not rated"}.`;
 
   useEffect(() => {
     if (confirming) dialog.current?.showModal();
@@ -693,6 +710,7 @@ const ACTIONS: Record<string, string> = {
   "document.reopened": "Reopened a document",
   "field.corrected": "Corrected a field",
   "loan.updated": "Entered the loan details",
+  "rating.summarised": "DeepSeek explained the repayment rating",
   "flag.resolved": "Marked a flagged value as fine",
 };
 
@@ -759,7 +777,8 @@ function AuditDetails({ details }: { details: Record<string, unknown> }) {
   else if (d.field && d.message) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: ${d.message}`);
   if (typeof details.amount === "number")
     parts.push(`Nu. ${details.amount.toLocaleString("en-IN")} over ${Number(details.tenure_months) / 12} years at ${details.annual_rate}%`);
-  if (d.eligibility) parts.push(`Eligibility: ${String(d.eligibility).replace("_", " ")}`);
+  if (typeof details.score === "number") parts.push(`Repayment rating ${details.score}/100, ${d.risk} risk`);
+  else if (d.eligibility) parts.push(`Eligibility: ${String(d.eligibility).replace("_", " ")}`);
   if (d.override_reason) parts.push(`Reason: ${d.override_reason}`);
   if (d.note) parts.push(`Note: ${d.note}`);
   if (d.error) parts.push(String(d.error));

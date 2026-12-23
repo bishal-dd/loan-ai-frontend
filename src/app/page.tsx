@@ -4,6 +4,7 @@ import { AlertIcon } from "@/components/Icons";
 import { DocChecklist, NextStep } from "@/components/LoanBits";
 import { listApplications, type Application } from "@/lib/api";
 import { nextStep, type Step } from "@/lib/progress";
+import { RefreshOnShow } from "@/components/RefreshOnShow";
 import { NewApplicationForm } from "./NewApplicationForm";
 
 const TABS = [
@@ -25,6 +26,7 @@ export default function ApplicationsPage({ searchParams }: PageProps<"/">) {
         </div>
         <NewApplicationForm />
       </div>
+      <RefreshOnShow />
       {/* Live data: streamed in, never cached. */}
       <Suspense fallback={<p className="text-sm text-text-3">Loading applications…</p>}>
         <Queue searchParams={searchParams} />

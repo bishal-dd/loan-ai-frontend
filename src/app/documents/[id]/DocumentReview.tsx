@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useOnShow } from "@/lib/useOnShow";
 import { AlertIcon, CheckIcon, ChevronLeft, ChevronRight, PencilIcon, XIcon } from "@/components/Icons";
 import { ImageViewer } from "@/components/ImageViewer";
 import { StatusBadge } from "@/components/StatusBadge";
@@ -50,6 +51,17 @@ export function DocumentReview({ initialDoc, initialApp }: { initialDoc: Documen
     },
     [app.id],
   );
+
+  // Shown again after a visit to another page or tab: reload the document and its application.
+  useOnShow(async () => {
+    try {
+      const [d, a] = await Promise.all([getDocument(doc.id), getApplication(app.id)]);
+      setDoc(d);
+      setApp(a);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  });
 
   // Poll while the model is reading (after upload or "Read again").
   const reading = IN_PROGRESS.has(doc.status);

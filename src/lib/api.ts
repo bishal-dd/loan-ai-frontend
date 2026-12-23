@@ -1,5 +1,5 @@
 // Small typed wrapper around the FastAPI backend.
-// Types come from src/lib/api-types.ts. Regenerate them after backend changes with `bun run api:types`.
+// Types come from src/lib/api-types.ts. Regenerate them after backend changes with `pnpm api:types`.
 import type { components } from "./api-types";
 
 type S = components["schemas"];

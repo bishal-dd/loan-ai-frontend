@@ -16,8 +16,17 @@ export function NewApplicationForm() {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (open) dialog.current?.showModal();
-    else dialog.current?.close();
+    const d = dialog.current;
+    if (!d) return;
+    // The page can be hidden and shown again (React keeps visited pages alive), which re-runs this
+    // effect while the dialog is still open: close it first, then open it as a modal again.
+    if (open) {
+      if (d.open) d.close();
+      d.showModal();
+    } else if (d.open) d.close();
+    return () => {
+      if (d.open) d.close();
+    };
   }, [open]);
 
   async function submit(e: React.FormEvent) {

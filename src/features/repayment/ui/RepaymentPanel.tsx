@@ -44,10 +44,10 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
           Repayment ability
         </h2>
         <div className="flex flex-wrap items-center gap-3 text-data text-ink-2">
-          {waiting && !editing && locked && <span>Not rated: required documents were not provided</span>}
+          {waiting && !editing && locked && <span>Not rated: the documents it reads were not provided</span>}
           {waiting && !editing && !locked && (
             <span>
-              Starts when the {missing === 1 ? "missing required document is" : `${missing} missing required documents are`}{" "}
+              Starts when {missing === 1 ? "1 more document it reads is" : `${missing} more documents it reads are`}{" "}
               uploaded{loanLine && <>. Loan: <span className="whitespace-nowrap text-ink">{loanLine}</span></>}
             </span>
           )}

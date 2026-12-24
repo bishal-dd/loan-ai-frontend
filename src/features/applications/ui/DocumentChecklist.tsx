@@ -11,7 +11,6 @@ import type { Run } from "@/src/features/shared/hooks/useAction";
 import { useReprocessDocument } from "@/src/features/documents/hooks/useReprocessDocument";
 import {
   ALLOWED_EXTENSIONS,
-  IN_PROGRESS,
   REVIEWABLE,
   type DocumentSummary,
 } from "@/src/features/documents/types/document";
@@ -243,7 +242,7 @@ function ChecklistRow({
         <div className="order-3 pt-px sm:order-none">
           <Badge tone={badge.tone}>{badge.label}</Badge>
         </div>
-        <p className="order-4 col-span-2 pt-px text-data text-ink-2 empty:hidden sm:order-none sm:col-span-1">
+        <p className="order-4 col-span-2 pt-px text-data text-ink-2 max-sm:empty:hidden sm:order-none sm:col-span-1">
           {locked && item.state === "missing" && item.required
             ? "Not provided before approval"
             : next}

@@ -9,7 +9,10 @@ import type { Application, Eligibility, Loan, Rating } from "@/src/features/appl
 import type { Run } from "@/src/features/shared/hooks/useAction";
 import { useSetLoan } from "../hooks/useSetLoan";
 import { useSummariseRating } from "../hooks/useSummariseRating";
+import { Badge, type Tone } from "@/src/components/ledger";
 import { RISK } from "../risk";
+
+const RISK_TONE: Record<Rating["risk"], Tone> = { low: "pos", medium: "caution", high: "neg" };
 
 /**
  * Repayment ability: the officer enters what the applicant asks for; the bank's formula scores whether they can
@@ -195,17 +198,17 @@ function Input({
   hint?: string;
 }) {
   return (
-    <label className="block space-y-1.5">
-      <span className="text-sm font-medium">{label}</span>
-      <span className="flex items-center rounded-lg border border-border-strong bg-surface focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15">
+    <label className="block space-y-1">
+      <span className="text-data font-medium text-ink">{label}</span>
+      <span className="flex h-8 items-center rounded-ctl border border-line-strong bg-panel focus-within:border-accent focus-within:outline-2 focus-within:outline-accent/25">
         <input
           inputMode="decimal"
           value={value}
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
-          className="w-full min-w-0 rounded-lg bg-transparent px-3 py-2 text-sm placeholder:text-text-3/60 placeholder:italic focus:outline-none"
+          className="w-full min-w-0 bg-transparent px-2.5 text-data tabular-nums text-ink placeholder:text-ink-3 focus:outline-none"
         />
-        <span className="shrink-0 pr-3 text-xs text-text-3">{unit}</span>
+        <span className="shrink-0 pr-2.5 text-xs whitespace-nowrap text-ink-3">{unit}</span>
       </span>
       {hint && <span className="block text-xs text-text-3">{hint}</span>}
     </label>
@@ -256,9 +259,7 @@ function Result({
                 <span className="text-ink-3">Based on documents not yet checked</span>
               </span>
             ) : (
-              <span className={cn("rounded-ctl px-2 py-0.5 text-data font-medium ring-1 ring-inset", risk.pill)}>
-                {risk.label}
-              </span>
+              <Badge tone={RISK_TONE[r.risk]}>{risk.label}</Badge>
             )}
           </div>
           <Meter score={r.score} bands={r.bands} bar={provisional ? "bg-line-strong" : risk.bar} />
@@ -397,8 +398,8 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
   if (!r.ai_enabled) return null; // switched off in the backend: nothing to show
   if (r.summary && !r.summary_stale) {
     return (
-      <figure className="rounded-xl bg-subtle px-4 py-3">
-        <blockquote className="text-sm leading-relaxed text-text">{r.summary}</blockquote>
+      <figure className="rounded-panel border border-line bg-page px-3 py-2">
+        <blockquote className="text-data text-ink">{r.summary}</blockquote>
         <figcaption className="mt-1.5 text-xs text-text-3">
           Written by DeepSeek (cloud) from the figures below. It explains the score; it doesn&apos;t set it.
         </figcaption>
@@ -407,7 +408,7 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
   }
   if (r.summary_error) {
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line px-3 py-2 text-data">
         <p className="text-text-2">No AI summary: {r.summary_error}.</p>
         <button onClick={onRetry} disabled={retrying} className="btn-quiet px-3 py-1.5">
           Try again
@@ -416,7 +417,7 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3 text-sm">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line px-3 py-2 text-data">
       <p className="text-text-2">
         {retrying
           ? "DeepSeek is writing a summary…"

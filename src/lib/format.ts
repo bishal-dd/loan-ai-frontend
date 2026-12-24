@@ -33,3 +33,11 @@ export function formatDate(iso: string | null | undefined) {
 
 /** "Salary certificate" → "salary certificate", but keep "CID card". */
 export const lowerFirst = (s: string) => s.replace(/^[A-Z][a-z]/, (c) => c.toLowerCase());
+
+/** "24 Dec 2026, 11:01" */
+export function formatDateTime(iso: string | null | undefined) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  return `${formatDate(iso)}, ${time}`;
+}

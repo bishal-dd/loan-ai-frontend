@@ -1,4 +1,4 @@
 export { Alert } from "./alert";
-export { ImageViewer } from "./image-viewer";
+export { PageContainer } from "./page-container";
 export { Logo } from "./logo";
 export { STATUS, StatusBadge } from "./status-badge";

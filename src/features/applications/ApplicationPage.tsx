@@ -14,7 +14,6 @@ import { useAction } from "@/src/features/shared/hooks/useAction";
 import { useApplication } from "./hooks/useApplication";
 import { status } from "./queue/queueRow";
 import type { Application } from "./types/application";
-import { ApplicantSummary } from "./ui/ApplicantSummary";
 import { AuditTrail } from "./ui/AuditTrail";
 import { ChecksPanel } from "./ui/ChecksPanel";
 import { ApprovedPanel, ApprovePanel, ExportButtons } from "./ui/DecisionPanels";
@@ -130,7 +129,6 @@ function Detail({ app }: { app: Application }) {
             run={run}
           />
           <ChecksPanel app={app} />
-          <ApplicantSummary docs={app.documents} />
           {app.product.rating === "none" ? (
             <NotScored name={app.product.name} />
           ) : (

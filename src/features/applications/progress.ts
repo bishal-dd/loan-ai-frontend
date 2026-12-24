@@ -11,6 +11,8 @@ export type Step = {
 
 export function nextStep(app: Application): Step {
   if (app.status === "approved") return { label: `Approved by ${app.approved_by}`, tone: "done" };
+  if (app.status === "rejected") return { label: `Rejected by ${app.approved_by}`, tone: "done" };
+  if (app.status === "returned") return { label: "Returned to the applicant", tone: "wait" };
 
   const active = app.documents.filter((d) => d.status !== "rejected");
   const missing = app.checklist.filter((c) => c.required && c.state === "missing");

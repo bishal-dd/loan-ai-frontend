@@ -1,12 +1,12 @@
 import { Suspense } from "react";
 import { applicationQueries } from "@/src/features/applications/hooks/applicationQueries";
-import { DocumentReviewPage } from "@/src/features/documents/DocumentReviewPage";
+import { DocumentReviewPage, WorkspaceSkeleton } from "@/src/features/documents/DocumentReviewPage";
 import { documentQueries } from "@/src/features/documents/hooks/documentQueries";
 import { Prefetch } from "@/src/lib/prefetch";
 
 export default function Page({ params }: PageProps<"/documents/[id]">) {
   return (
-    <Suspense>
+    <Suspense fallback={<WorkspaceSkeleton />}>
       <Loader params={params} />
     </Suspense>
   );

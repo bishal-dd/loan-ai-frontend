@@ -105,6 +105,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Application
+         * @description Decline the application. It is then locked like an approved one. A reason is required.
+         */
+        post: operations["reject_application_applications__application_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return Application
+         * @description Send it back to the applicant for more or better documents. Uploading a document reopens it.
+         */
+        post: operations["return_application_applications__application_id__return_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/export": {
         parameters: {
             query?: never;
@@ -370,7 +410,7 @@ export interface components {
          * AppStatus
          * @enum {string}
          */
-        AppStatus: "open" | "approved";
+        AppStatus: "open" | "approved" | "returned" | "rejected";
         /** ApplicationApproval */
         ApplicationApproval: {
             /** Note */
@@ -414,6 +454,8 @@ export interface components {
             approved_at: string | null;
             /** Decision Note */
             decision_note: string | null;
+            /** @description Set when an approved application had open items at approval (from the audit log) */
+            approved_with_exceptions?: components["schemas"]["ApprovalExceptions"] | null;
             product: components["schemas"]["ProductOut"];
             /**
              * Checklist
@@ -456,6 +498,22 @@ export interface components {
              * @description Change the loan product (open applications only)
              */
             product_key?: string | null;
+        };
+        /**
+         * ApprovalExceptions
+         * @description What was still open when the officer approved anyway, and why, as recorded at that moment.
+         */
+        ApprovalExceptions: {
+            /**
+             * Items
+             * @description Missing documents, open warnings or mismatches, failed rules, high risk
+             */
+            items: string[];
+            /**
+             * Reason
+             * @description The officer's written reason (override_reason)
+             */
+            reason: string | null;
         };
         /** AuditOut */
         AuditOut: {
@@ -516,6 +574,8 @@ export interface components {
             severity: components["schemas"]["Severity"];
             /** Document Ids */
             document_ids: string[];
+            /** Settled By */
+            settled_by?: string | null;
         };
         /** ChecklistItemOut */
         ChecklistItemOut: {
@@ -548,6 +608,14 @@ export interface components {
              * @enum {string}
              */
             state: "missing" | "reading" | "todo" | "problem" | "done";
+        };
+        /** DecisionReason */
+        DecisionReason: {
+            /**
+             * Reason
+             * @description Why: saved on the application and in the audit log
+             */
+            reason: string;
         };
         /**
          * DocStatus
@@ -695,6 +763,12 @@ export interface components {
              * @description Business: the product asks for a bank statement
              */
             statement_expected: boolean;
+            /**
+             * Documents Disagree
+             * @description A red mismatch between documents is open
+             * @default false
+             */
+            documents_disagree: boolean;
         };
         /** EligibilityRuleOut */
         EligibilityRuleOut: {
@@ -734,6 +808,8 @@ export interface components {
             corrected: boolean;
             /** Corrected By */
             corrected_by: string | null;
+            /** Calculation */
+            calculation?: string | null;
         };
         /** FlagOut */
         FlagOut: {
@@ -1201,6 +1277,82 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ApplicationApproval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_application_applications__application_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionReason"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_application_applications__application_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionReason"];
             };
         };
         responses: {

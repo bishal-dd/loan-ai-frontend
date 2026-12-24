@@ -8,7 +8,8 @@ import type {
 } from "../types/application";
 
 // GET /applications
-export const getApplications = () => api<Application[]>("/applications");
+// The API has no total count, search or sort yet, so the queue loads up to 500 and does those in the browser.
+export const getApplications = () => api<Application[]>("/applications?limit=500");
 
 // GET /applications/:id
 export const getApplication = (id: string) => api<Application>(`/applications/${id}`);
@@ -35,6 +36,10 @@ export const approveApplication = (id: string, body: ApproveApplicationInput) =>
   api<Application>(`/applications/${id}/approve`, { method: "POST", body });
 
 // GET /applications/:id/audit
+// POST /applications/:id/reject | return (a reason is required; return reopens on the next upload)
+export const decideApplication = (id: string, decision: "reject" | "return", reason: string) =>
+  api<Application>(`/applications/${id}/${decision}`, { method: "POST", body: { reason } });
+
 export const getAudit = (id: string) => api<Audit[]>(`/applications/${id}/audit`);
 
 /** GET /applications/:id/export, saved as a file. Uses fetch (not a link) so X-User reaches the audit log. */

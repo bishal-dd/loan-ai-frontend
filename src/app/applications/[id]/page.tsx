@@ -1,17 +1,19 @@
 import { Suspense } from "react";
-import { ApplicationPage } from "@/src/features/applications/ApplicationPage";
+import { ApplicationPage, PageSkeleton } from "@/src/features/applications/ApplicationPage";
 import { applicationQueries } from "@/src/features/applications/hooks/applicationQueries";
 import { Prefetch } from "@/src/lib/prefetch";
 
 export default function Page({ params }: PageProps<"/applications/[id]">) {
   return (
-    <Suspense>
+    <Suspense fallback={<PageSkeleton />}>
       <Loader params={params} />
     </Suspense>
   );
 }
 
-async function Loader({ params }: Pick<PageProps<"/applications/[id]">, "params">) {
+async function Loader({
+  params,
+}: Pick<PageProps<"/applications/[id]">, "params">) {
   const { id } = await params;
   return (
     <Prefetch load={(qc) => qc.prefetchQuery(applicationQueries.detail(id))}>

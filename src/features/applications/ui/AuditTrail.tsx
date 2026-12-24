@@ -1,66 +1,91 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { formatTime } from "@/src/lib/format";
+import { formatDateTime, nu } from "@/src/lib/format";
 import { FIELD_LABELS } from "@/src/features/documents/types/document";
 import { useAudit } from "../hooks/useAudit";
 
 const ACTIONS: Record<string, string> = {
   "application.created": "Started the application",
   "application.approved": "Approved the application",
+  "application.rejected": "Rejected the application",
+  "application.returned": "Returned the application to the applicant",
+  "application.reopened": "Reopened the application",
+  "application.updated": "Changed the application details",
   "application.exported": "Downloaded the application",
   "document.uploaded": "Uploaded a document",
-  "document.processed": "Model finished reading a document",
-  "document.failed": "Model could not read a document",
+  "document.processed": "Finished reading a document",
+  "document.failed": "Could not read a document",
   "document.reprocess": "Asked the model to read a document again",
   "document.approved": "Approved a document",
   "document.rejected": "Rejected a document",
   "document.reopened": "Reopened a document",
   "field.corrected": "Corrected a field",
   "loan.updated": "Entered the loan details",
-  "rating.summarised": "DeepSeek explained the repayment rating",
-  "flag.resolved": "Marked a flagged value as fine",
+  "rating.summarised": "Asked DeepSeek to explain the repayment rating",
+  "flag.resolved": "Marked a flag as checked",
 };
 
-/** Every action on the application, who did it and when. Loaded when opened. */
+/**
+ * Activity history: every recorded action on the application, newest first, who did it and when.
+ * A quiet secondary section; the latest few show, the rest on request.
+ */
 export function AuditTrail({ applicationId }: { applicationId: string }) {
-  const [open, setOpen] = useState(false);
-  const { data: rows, error } = useAudit(applicationId, open);
+  const [all, setAll] = useState(false);
+  const { data: rows, error, refetch } = useAudit(applicationId, true);
+  const newest = rows ? [...rows].reverse() : [];
+  const shown = all ? newest : newest.slice(0, 6);
 
   return (
-    <details onToggle={(e) => setOpen(e.currentTarget.open)} className="card group">
-      <summary className="flex list-none items-center justify-between px-5 py-4">
-        <span>
-          <span className="block font-semibold">Audit trail</span>
-          <span className="block text-sm text-text-2">Every action, who did it and when</span>
-        </span>
-        <ChevronRight aria-hidden className="h-4 w-4 text-text-3 transition-transform group-open:rotate-90" />
-      </summary>
-      <div className="border-t border-border px-5 py-4 text-sm">
+    <section aria-labelledby="activity-heading" className="pt-2">
+      <h2 id="activity-heading" className="px-1 text-data font-semibold text-ink-2">
+        Activity
+      </h2>
+      <div className="mt-1.5 text-data">
         {error ? (
-          <p className="text-bad">{error.message}</p>
+          <p className="px-1 text-ink-2">
+            The activity couldn&apos;t be loaded.{" "}
+            <button type="button" onClick={() => refetch()} className="text-accent underline underline-offset-2">
+              Try again
+            </button>
+          </p>
         ) : !rows ? (
-          <p className="text-text-3">Loading…</p>
+          <p className="px-1 text-ink-3" role="status">
+            Loading the activity…
+          </p>
         ) : rows.length === 0 ? (
-          <p className="text-text-3">Nothing recorded yet.</p>
+          <p className="px-1 text-ink-3">Nothing recorded yet.</p>
         ) : (
-          <ol className="relative space-y-3 border-l border-border pl-4">
-            {[...rows].reverse().map((r, i) => (
-              <li key={i} className="relative">
-                <span aria-hidden className="absolute top-1.5 -left-[21px] h-2.5 w-2.5 rounded-full border-2 border-surface bg-primary" />
-                <p className="text-text">
-                  <span className="font-medium">{r.actor}</span>{" "}
-                  <span className="text-text-2">{(ACTIONS[r.action] ?? r.action).replace(/^./, (c) => c.toLowerCase())}</span>
-                </p>
-                {r.details && <AuditDetails details={r.details} />}
-                <p className="text-xs text-text-3">{formatTime(r.at)}</p>
-              </li>
-            ))}
-          </ol>
+          <>
+            <ol className="divide-y divide-line border-y border-line">
+              {shown.map((r, i) => (
+                <li key={i} className="grid grid-cols-[9.5rem_minmax(0,1fr)] gap-3 px-1 py-1.5">
+                  <time dateTime={r.at} className="tabular-nums text-ink-3">
+                    {formatDateTime(r.at)}
+                  </time>
+                  <div className="min-w-0">
+                    <p className="text-ink-2">
+                      <span className="text-ink">{r.actor === "system" ? "System" : r.actor}</span>{" "}
+                      {(ACTIONS[r.action] ?? r.action).replace(/^./, (c) => c.toLowerCase())}
+                    </p>
+                    {r.details && <AuditDetails details={r.details} />}
+                  </div>
+                </li>
+              ))}
+            </ol>
+            {newest.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setAll((v) => !v)}
+                className="mt-1.5 px-1 text-xs font-medium text-accent underline-offset-2 hover:underline"
+              >
+                {all ? "Show the latest only" : `Show all ${newest.length}`}
+              </button>
+            )}
+          </>
         )}
       </div>
-    </details>
+    </section>
   );
 }
 
@@ -72,12 +97,14 @@ function AuditDetails({ details }: { details: Record<string, unknown> }) {
   if (d.field && "to" in d) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: “${d.from ?? "empty"}” changed to “${d.to ?? "empty"}”`);
   else if (d.field && d.message) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: ${d.message}`);
   if (typeof details.amount === "number")
-    parts.push(`Nu. ${details.amount.toLocaleString("en-IN")} over ${Number(details.tenure_months) / 12} years at ${details.annual_rate}%`);
+    parts.push(`${nu(details.amount)} over ${Number(details.tenure_months) / 12} years at ${details.annual_rate}%`);
   if (typeof details.score === "number") parts.push(`Repayment rating ${details.score}/100, ${d.risk} risk`);
   else if (d.eligibility) parts.push(`Eligibility: ${String(d.eligibility).replace("_", " ")}`);
   if (d.override_reason) parts.push(`Reason: ${d.override_reason}`);
+  if (d.reason) parts.push(`Reason: ${d.reason}`);
+  if (d.why) parts.push(String(d.why));
   if (d.note) parts.push(`Note: ${d.note}`);
-  if (d.error) parts.push(String(d.error));
+  // Technical errors (service addresses, stack details) are for IT, not the loan file: the document page has them.
   if (!parts.length) return null;
-  return <p className="text-xs text-text-2">{parts.join(". ")}</p>;
+  return <p className="text-xs text-ink-3 [overflow-wrap:anywhere]">{parts.join(". ")}</p>;
 }

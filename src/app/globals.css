@@ -10,33 +10,82 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-subtle: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  /* The first palette's names, now pointing at the ledger colours below, so older components (repayment card,
+     approval panel, dialogs) match the redesigned screens until they are rewritten with the ledger names. */
+  --color-bg: var(--color-page);
+  --color-surface: var(--color-panel);
+  --color-subtle: var(--color-sunken);
+  --color-border: var(--color-line);
+  --color-border-strong: var(--color-line-strong);
 
-  --color-text: #0f172a;
-  --color-text-2: #475569;
-  --color-text-3: #64748b;
+  --color-text: var(--color-ink);
+  --color-text-2: var(--color-ink-2);
+  --color-text-3: var(--color-ink-3);
 
-  --color-brand: #1e3a5f;
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-soft: #eff6ff;
-  --color-primary-line: #bfdbfe;
+  --color-brand: var(--color-accent);
+  --color-primary: var(--color-accent);
+  --color-primary-hover: var(--color-accent-hover);
+  --color-primary-soft: var(--color-accent-soft);
+  --color-primary-line: var(--color-accent-line);
 
-  --color-ok: #047857;
-  --color-ok-soft: #ecfdf5;
-  --color-ok-line: #a7f3d0;
-  --color-warn: #b45309;
-  --color-warn-soft: #fffbeb;
-  --color-warn-line: #fde68a;
-  --color-bad: #b91c1c;
-  --color-bad-soft: #fef2f2;
-  --color-bad-line: #fecaca;
+  --color-ok: var(--color-pos);
+  --color-ok-soft: var(--color-pos-soft);
+  --color-ok-line: var(--color-pos-line);
+  --color-warn: var(--color-caution);
+  --color-warn-soft: var(--color-caution-soft);
+  --color-warn-line: var(--color-caution-line);
+  --color-bad: var(--color-neg);
+  --color-bad-soft: var(--color-neg-soft);
+  --color-bad-line: var(--color-neg-line);
 
   --color-viewer: #1e293b;
+
+  /*
+    Ledger tokens (2026-12-24 redesign). Calm and precise: white and neutral greys, one deep navy for primary
+    actions and the active state only, green / amber / red only for status and always next to a word.
+    The review screen uses these; the other screens move over to them next, then the tokens above go.
+    All text pairs pass WCAG AA on white and on --color-page.
+  */
+  --color-page: #f5f7f9;
+  --color-panel: #ffffff;
+  --color-sunken: #eef1f4;
+  --color-canvas: #e3e7eb; /* behind the document image */
+  --color-line: #d9dee3;
+  --color-line-strong: #b8c0c8;
+
+  --color-ink: #1f2933; /* 14.8:1 on white */
+  --color-ink-2: #52606d; /* 6.5:1 */
+  --color-ink-3: #5f6b78; /* 5.4:1, 4.8:1 on sunken; use ink-2 on canvas */
+
+  --color-accent: #1f3a5f;
+  --color-accent-hover: #172c48;
+  --color-accent-soft: #e8eef5;
+  --color-accent-line: #a9bbd1;
+
+  --color-pos: #1e7b4a; /* 5.3:1, 4.7:1 on pos-soft */
+  --color-pos-soft: #e7f4ec;
+  --color-pos-line: #a8d5b9;
+  --color-caution: #8a5300; /* 6.3:1 */
+  --color-caution-soft: #fdf3e1;
+  --color-caution-line: #e9c989;
+  --color-neg: #b42318; /* 6.6:1 */
+  --color-neg-hover: #962015;
+  --color-neg-soft: #fcebea;
+  --color-neg-line: #f1b8b3;
+
+  --radius-ctl: 4px; /* buttons, inputs, badges */
+  --radius-panel: 6px; /* panels, modals */
+
+  --text-data: 13px; /* values, tables */
+  --text-data--line-height: 20px;
+  --text-body: 14px;
+  --text-body--line-height: 20px;
+  --text-title: 16px;
+  --text-title--line-height: 24px;
+  --text-heading: 20px;
+  --text-heading--line-height: 28px;
+
+  --shadow-modal: 0 8px 24px rgb(31 41 51 / 0.16);
 }
 
 body {
@@ -60,49 +109,71 @@ body {
 
 /* Buttons: one primary action per area, the rest quiet. */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-2 rounded-ctl px-3 py-1.5 text-body font-medium transition-colors duration-150 disabled:cursor-not-allowed;
 }
 @utility btn-primary {
   @apply btn bg-primary text-white hover:bg-primary-hover disabled:bg-border disabled:text-text-3;
 }
 @utility btn-approve {
-  @apply btn bg-ok text-white hover:bg-[#065f46] disabled:bg-border disabled:text-text-3;
+  @apply btn bg-accent text-white hover:bg-accent-hover disabled:bg-border disabled:text-text-3;
 }
 @utility btn-danger {
-  @apply btn bg-bad text-white hover:bg-[#991b1b] disabled:bg-border disabled:text-text-3;
+  @apply btn bg-neg text-white hover:bg-neg-hover disabled:bg-border disabled:text-text-3;
 }
 @utility btn-quiet {
   @apply btn border border-border-strong bg-surface text-text hover:bg-subtle disabled:opacity-50;
 }
 @utility input {
-  @apply w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-text placeholder:text-text-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:bg-subtle disabled:text-text-2;
+  @apply w-full rounded-ctl border border-border-strong bg-surface px-2.5 py-1.5 text-data text-text placeholder:text-text-3 focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:bg-subtle disabled:text-text-2;
 }
 @utility card {
-  @apply rounded-xl border border-border bg-surface;
+  @apply rounded-panel border border-border bg-surface;
 }
 
-/* The one animation: a scan line passes over a document while the model reads it. */
-@keyframes scan {
+/* Ledger controls. One set, every state: hover, focus (the global outline), disabled, loading (aria-busy). */
+@utility l-btn {
+  @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-ctl border px-3 text-body font-medium whitespace-nowrap transition-colors duration-100 disabled:cursor-not-allowed aria-busy:cursor-progress;
+}
+@utility l-btn-primary {
+  @apply l-btn border-accent bg-accent text-white hover:border-accent-hover hover:bg-accent-hover disabled:border-line disabled:bg-sunken disabled:text-ink-3;
+}
+@utility l-btn-secondary {
+  @apply l-btn border-line-strong bg-panel text-ink hover:bg-sunken disabled:text-ink-3 disabled:hover:bg-panel;
+}
+@utility l-btn-danger {
+  @apply l-btn border-neg bg-neg text-white hover:border-neg-hover hover:bg-neg-hover disabled:border-line disabled:bg-sunken disabled:text-ink-3;
+}
+@utility l-btn-danger-quiet {
+  @apply l-btn border-line-strong bg-panel text-neg hover:border-neg-line hover:bg-neg-soft disabled:text-ink-3 disabled:hover:bg-panel;
+}
+@utility l-btn-ghost {
+  @apply l-btn border-transparent bg-transparent text-ink-2 hover:bg-sunken hover:text-ink disabled:text-ink-3;
+}
+@utility l-input {
+  @apply h-8 w-full rounded-ctl border border-line-strong bg-panel px-2.5 text-data text-ink placeholder:text-ink-3 focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:bg-sunken disabled:text-ink-2 aria-invalid:border-neg;
+}
+
+/* Reading: a slim bar moves while the model reads; still for anyone who prefers less motion. */
+@keyframes ledger-progress {
   0% {
-    transform: translateY(-100%);
+    transform: translateX(-100%);
   }
   100% {
-    transform: translateY(400%);
+    transform: translateX(300%);
   }
 }
-.scanning::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 25%;
-  background: linear-gradient(to bottom, transparent, rgb(29 78 216 / 0.35), transparent);
-  animation: scan 1.6s ease-in-out infinite;
+.ledger-progress {
+  animation: ledger-progress 1.4s ease-in-out infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .scanning::after {
+  .ledger-progress {
     animation: none;
-    height: 100%;
-    background: rgb(29 78 216 / 0.12);
+    width: 100%;
+    opacity: 0.4;
   }
+}
+
+/* The review workspace fills the window under the 49 px app header (48 px + its 1 px border). */
+@utility h-workspace {
+  height: calc(100dvh - 3rem - 1px);
 }

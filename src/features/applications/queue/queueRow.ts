@@ -12,7 +12,7 @@ export type Attention = { total: number; parts: string[] };
  * between documents, and required documents not uploaded yet. Approved applications have none.
  */
 export function attention(a: Application): Attention {
-  if (a.status === "approved") return { total: 0, parts: [] };
+  if (a.status !== "open") return { total: 0, parts: [] };
   const active = a.documents.filter((d) => d.status !== "rejected");
   const flags = active.reduce((n, d) => n + d.open_flags, 0);
   const unreadable = active.filter((d) => d.status === "failed").length;
@@ -43,6 +43,8 @@ export function status(a: Application): { label: string; tone: Tone; detail: str
   const active = a.documents.filter((d) => d.status !== "rejected");
   const toCheck = active.some((d) => d.status === "needs_review" || d.status === "ready");
   if (a.status === "approved") return { label: "Approved", tone: "pos", detail: step.label };
+  if (a.status === "rejected") return { label: "Rejected", tone: "neutral", detail: step.label };
+  if (a.status === "returned") return { label: "Returned", tone: "neutral", detail: a.decision_note ?? step.label };
   if (isWaiting(a)) return { label: "Reading", tone: "neutral", detail: step.label };
   if (step.tone === "problem") return { label: "Problem", tone: "neg", detail: step.label };
   if (step.tone === "ready") return { label: "Ready to decide", tone: "accent", detail: step.label };

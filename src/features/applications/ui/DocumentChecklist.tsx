@@ -244,7 +244,7 @@ function ChecklistRow({
         </div>
         <p className="order-4 col-span-2 pt-px text-data text-ink-2 max-sm:empty:hidden sm:order-none sm:col-span-1">
           {locked && item.state === "missing" && item.required
-            ? "Not provided before approval"
+            ? "Not provided before the decision"
             : next}
         </p>
         <div className="order-2 flex flex-wrap items-center justify-end gap-2 sm:order-none">

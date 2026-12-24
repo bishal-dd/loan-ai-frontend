@@ -105,6 +105,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/applications/{application_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject Application
+         * @description Decline the application. It is then locked like an approved one. A reason is required.
+         */
+        post: operations["reject_application_applications__application_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/applications/{application_id}/return": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Return Application
+         * @description Send it back to the applicant for more or better documents. Uploading a document reopens it.
+         */
+        post: operations["return_application_applications__application_id__return_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/applications/{application_id}/export": {
         parameters: {
             query?: never;
@@ -370,7 +410,7 @@ export interface components {
          * AppStatus
          * @enum {string}
          */
-        AppStatus: "open" | "approved";
+        AppStatus: "open" | "approved" | "returned" | "rejected";
         /** ApplicationApproval */
         ApplicationApproval: {
             /** Note */
@@ -550,6 +590,14 @@ export interface components {
              * @enum {string}
              */
             state: "missing" | "reading" | "todo" | "problem" | "done";
+        };
+        /** DecisionReason */
+        DecisionReason: {
+            /**
+             * Reason
+             * @description Why: saved on the application and in the audit log
+             */
+            reason: string;
         };
         /**
          * DocStatus
@@ -1211,6 +1259,82 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["ApplicationApproval"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reject_application_applications__application_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionReason"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    return_application_applications__application_id__return_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisionReason"];
             };
         };
         responses: {

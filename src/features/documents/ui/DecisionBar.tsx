@@ -104,7 +104,7 @@ export function DecisionBar({
   if (appLocked) {
     return (
       <Bar>
-        <p className="text-data text-ink-2">The application is approved, so this document can no longer change.</p>
+        <p className="text-data text-ink-2">The application is decided, so this document can no longer change.</p>
       </Bar>
     );
   }

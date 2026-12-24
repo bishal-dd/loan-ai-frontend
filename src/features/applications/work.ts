@@ -24,6 +24,9 @@ export type WorkItem = {
 
 const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
+/** Decided either way: nothing on it can change any more. */
+export const isLocked = (app: Application) => app.status === "approved" || app.status === "rejected";
+
 export const activeDocs = (app: Application) => app.documents.filter((d) => d.status !== "rejected");
 
 /** Yellow cross-document findings not settled yet (e.g. land in someone else's name without an NOC). */
@@ -43,7 +46,7 @@ const WARNING_WORDS: Record<string, string> = {
 export const isProvisional = (app: Application) => activeDocs(app).some((d) => d.status !== "approved");
 
 export function workItems(app: Application): WorkItem[] {
-  if (app.status === "approved") return [];
+  if (app.status !== "open") return []; // decided, or waiting for the applicant
   const active = activeDocs(app);
   const failed = active.filter((d) => d.status === "failed");
   const flagged = active.filter((d) => d.status !== "approved" && d.status !== "failed" && d.open_flags > 0);

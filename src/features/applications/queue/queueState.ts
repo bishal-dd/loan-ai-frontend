@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-export type Filter = "action" | "waiting" | "approved" | "all";
+export type Filter = "action" | "waiting" | "approved" | "returned" | "rejected" | "all";
 export type SortKey = "applicant" | "reference" | "product" | "amount" | "attention" | "received";
 export type QueueState = {
   filter: Filter;

@@ -94,7 +94,7 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
   const [showKeys, setShowKeys] = useState(false);
 
   const reading = IN_PROGRESS.has(doc.status);
-  const appLocked = app.status === "approved";
+  const appLocked = app.status === "approved" || app.status === "rejected";
   const editable = !appLocked && REVIEWABLE.has(doc.status);
   const officerChecks = doc.doc_type === "other";
 

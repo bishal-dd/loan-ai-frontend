@@ -31,6 +31,8 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: "action", label: "Needs action" },
   { value: "waiting", label: "Being read" },
   { value: "approved", label: "Approved" },
+  { value: "returned", label: "Returned" },
+  { value: "rejected", label: "Rejected" },
   { value: "all", label: "All" },
 ];
 
@@ -38,6 +40,8 @@ const matchesFilter: Record<Filter, (a: Application) => boolean> = {
   action: (a) => a.status === "open" && !isWaiting(a),
   waiting: (a) => isWaiting(a),
   approved: (a) => a.status === "approved",
+  returned: (a) => a.status === "returned",
+  rejected: (a) => a.status === "rejected",
   all: () => true,
 };
 

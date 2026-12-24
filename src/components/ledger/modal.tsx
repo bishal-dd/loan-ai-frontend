@@ -27,7 +27,11 @@ export function Modal({
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser focuses the first focusable element (the close button); a form's first field is more useful.
+      d.querySelector<HTMLElement>("textarea, input:not([type=hidden])")?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
 

@@ -19,7 +19,7 @@ const RISK_TONE: Record<Rating["risk"], Tone> = { low: "pos", medium: "caution",
  * repay it (0-100, Low / Medium / High risk) from the verified documents, and DeepSeek explains the score in words.
  */
 export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
-  const locked = app.status === "approved";
+  const locked = app.status === "approved" || app.status === "rejected";
   const missingAtStart = app.checklist.some((c) => c.required && c.ai_reads && c.state === "missing");
   const [editing, setEditing] = useState(!app.loan && !missingAtStart);
   const e = app.eligibility;
@@ -44,7 +44,8 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
           Repayment ability
         </h2>
         <div className="flex flex-wrap items-center gap-3 text-data text-ink-2">
-          {waiting && !editing && (
+          {waiting && !editing && locked && <span>Not rated: required documents were not provided</span>}
+          {waiting && !editing && !locked && (
             <span>
               Starts when the {missing === 1 ? "missing required document is" : `${missing} missing required documents are`}{" "}
               uploaded{loanLine && <>. Loan: <span className="whitespace-nowrap text-ink">{loanLine}</span></>}

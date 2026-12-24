@@ -108,7 +108,7 @@ export function ChecksPanel({ app }: { app: Application }) {
               problems ? "font-medium text-neg" : "text-ink-2",
             )}
           >
-            {collapsed && app.status === "approved"
+            {collapsed && (app.status === "approved" || app.status === "rejected")
               ? `Not run: ${missing === 1 ? "a required document was" : `${missing} required documents were`} not provided`
               : collapsed
                 ? `Starts when the ${missing === 1 ? "missing required document is" : `${missing} missing required documents are`} uploaded`

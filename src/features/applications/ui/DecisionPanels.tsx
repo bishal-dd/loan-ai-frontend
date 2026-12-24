@@ -12,6 +12,7 @@ import { RISK } from "@/src/features/repayment/risk";
 import type { Run } from "@/src/features/shared/hooks/useAction";
 import { downloadExport } from "../api/applications";
 import { useApproveApplication } from "../hooks/useApproveApplication";
+import { useDecideApplication } from "../hooks/useDecideApplication";
 import type { Application } from "../types/application";
 import { goTo, isProvisional, openWarnings, workItems } from "../work";
 
@@ -117,6 +118,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
           {canApprove && !clear ? "Approve with a reason…" : "Approve application"}
         </Button>
         {!canApprove && <p className="text-xs text-ink-3">Available when the items above are done.</p>}
+        <OtherDecisions app={app} run={run} />
       </div>
 
       <Modal
@@ -154,6 +156,114 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
           />
         </label>
       </Modal>
+    </section>
+  );
+}
+
+/**
+ * Return to the applicant, or reject. Both outlined (Approve is the decision the page works towards), both
+ * confirmed in a dialog that says what will happen, both need a reason.
+ */
+function OtherDecisions({ app, run, canReturn = true }: { app: Application; run: Run; canReturn?: boolean }) {
+  const [open, setOpen] = useState<"return" | "reject" | null>(null);
+  const [reason, setReason] = useState("");
+  const decide = useDecideApplication(app.id);
+  const name = app.applicant_name || "the applicant";
+  const close = () => {
+    if (decide.isPending) return;
+    setOpen(null);
+    setReason("");
+  };
+  const submit = async () => {
+    if (!open || !reason.trim()) return;
+    if (await run(() => decide.mutateAsync({ decision: open, reason: reason.trim() }))) close();
+  };
+  const returning = open === "return";
+  return (
+    <>
+      <div className="flex gap-2 border-t border-line pt-3">
+        {canReturn && (
+          <Button onClick={() => setOpen("return")} className="flex-1">
+            Return to applicant…
+          </Button>
+        )}
+        <Button variant="danger-quiet" onClick={() => setOpen("reject")} className="flex-1">
+          Reject…
+        </Button>
+      </div>
+      <Modal
+        open={open !== null}
+        title={returning ? `Return to ${name}?` : `Reject ${name}'s application?`}
+        onClose={close}
+        footer={
+          <>
+            <Button onClick={close} disabled={decide.isPending}>
+              Cancel
+            </Button>
+            <Button
+              variant={returning ? "primary" : "danger"}
+              loading={decide.isPending}
+              disabled={!reason.trim()}
+              onClick={submit}
+            >
+              {returning ? "Return to applicant" : "Reject application"}
+            </Button>
+          </>
+        }
+      >
+        <p>
+          {returning
+            ? "The application waits for the applicant. It can't be approved meanwhile; it opens for review again as soon as a new document is uploaded."
+            : "The application is closed: its documents, values and loan details can no longer change, and it can't be approved later."}{" "}
+          Your reason is saved with your name and the date, and shown on the application.
+        </p>
+        <label className="block space-y-1">
+          <span className="font-medium text-ink">
+            {returning ? "What does the applicant need to bring? (required)" : "Why is it rejected? (required)"}
+          </span>
+          <textarea
+            autoFocus
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            className="input"
+            placeholder={
+              returning
+                ? "e.g. A payslip from the last 3 months and the family tree with the NOC."
+                : "e.g. The monthly repayment would be 62% of net salary; the limit is 50%."
+            }
+          />
+        </label>
+      </Modal>
+    </>
+  );
+}
+
+/** Returned or rejected: who decided, when and why. A returned application can still be rejected. */
+export function DecidedPanel({ app, run }: { app: Application; run: Run }) {
+  const returned = app.status === "returned";
+  return (
+    <section aria-labelledby="decided-heading" className="rounded-panel border border-line bg-panel">
+      <h2 id="decided-heading" className="border-b border-line px-4 py-3 text-title font-semibold text-ink">
+        {returned ? "Returned to the applicant" : "Application rejected"}
+      </h2>
+      <div className="space-y-3 px-4 py-3 text-data">
+        <p className="text-ink-2">
+          By <span className="font-medium text-ink">{app.approved_by}</span> on {formatDateTime(app.approved_at)}.
+        </p>
+        {app.decision_note && (
+          <div>
+            <p className="text-xs text-ink-3">{returned ? "What the applicant needs to bring" : "Reason"}</p>
+            <p className="text-ink [overflow-wrap:anywhere]">{app.decision_note}</p>
+          </div>
+        )}
+        {returned && (
+          <>
+            <p className="text-ink-2">Uploading a document opens the application for review again.</p>
+            <OtherDecisions app={app} run={run} canReturn={false} />
+          </>
+        )}
+      </div>
     </section>
   );
 }

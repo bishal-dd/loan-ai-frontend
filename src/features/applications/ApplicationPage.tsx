@@ -16,9 +16,9 @@ import { status } from "./queue/queueRow";
 import type { Application } from "./types/application";
 import { AuditTrail } from "./ui/AuditTrail";
 import { ChecksPanel } from "./ui/ChecksPanel";
-import { ApprovedPanel, ApprovePanel, ExportButtons } from "./ui/DecisionPanels";
+import { ApprovedPanel, ApprovePanel, DecidedPanel, ExportButtons } from "./ui/DecisionPanels";
 import { DocumentChecklist } from "./ui/DocumentChecklist";
-import { goTo, workItems, workSummary, type WorkItem } from "./work";
+import { goTo, isLocked, workItems, workSummary, type WorkItem } from "./work";
 
 /** Screen 2: one loan application. Polls while documents are being read; every action refreshes it. */
 export function ApplicationPage({ id }: { id: string }) {
@@ -50,7 +50,7 @@ export function ApplicationPage({ id }: { id: string }) {
 function Detail({ app }: { app: Application }) {
   const { error, setError, run } = useAction();
   const s = status(app);
-  const locked = app.status === "approved";
+  const locked = isLocked(app);
   const items = workItems(app);
 
   return (
@@ -116,7 +116,13 @@ function Detail({ app }: { app: Application }) {
           className="lg:sticky lg:top-16 lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100dvh-5rem)] lg:overflow-y-auto"
         >
           <div id="decision" className="scroll-mt-16">
-            {locked ? <ApprovedPanel app={app} /> : <ApprovePanel app={app} run={run} />}
+            {app.status === "approved" ? (
+              <ApprovedPanel app={app} />
+            ) : app.status === "open" ? (
+              <ApprovePanel app={app} run={run} />
+            ) : (
+              <DecidedPanel app={app} run={run} />
+            )}
           </div>
         </aside>
 

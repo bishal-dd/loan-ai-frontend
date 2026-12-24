@@ -8,6 +8,10 @@ import { useAudit } from "../hooks/useAudit";
 const ACTIONS: Record<string, string> = {
   "application.created": "Started the application",
   "application.approved": "Approved the application",
+  "application.rejected": "Rejected the application",
+  "application.returned": "Returned the application to the applicant",
+  "application.reopened": "Reopened the application",
+  "application.updated": "Changed the application details",
   "application.exported": "Downloaded the application",
   "document.uploaded": "Uploaded a document",
   "document.processed": "Finished reading a document",
@@ -97,6 +101,8 @@ function AuditDetails({ details }: { details: Record<string, unknown> }) {
   if (typeof details.score === "number") parts.push(`Repayment rating ${details.score}/100, ${d.risk} risk`);
   else if (d.eligibility) parts.push(`Eligibility: ${String(d.eligibility).replace("_", " ")}`);
   if (d.override_reason) parts.push(`Reason: ${d.override_reason}`);
+  if (d.reason) parts.push(`Reason: ${d.reason}`);
+  if (d.why) parts.push(String(d.why));
   if (d.note) parts.push(`Note: ${d.note}`);
   // Technical errors (service addresses, stack details) are for IT, not the loan file: the document page has them.
   if (!parts.length) return null;

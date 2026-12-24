@@ -15,7 +15,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       {/* Browser extensions (e.g. ColorZilla adds cz-shortcut-listen) edit <body> before React loads;
           this ignores those extra attributes on <body> only. Real mismatches inside the app still show. */}
       <body className="flex min-h-full flex-col" suppressHydrationWarning>
-        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded focus:bg-surface focus:p-2">
+        <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:m-2 focus:rounded-ctl focus:bg-panel focus:p-2">
           Skip to content
         </a>
         <header className="sticky top-0 z-30 border-b border-line bg-panel">

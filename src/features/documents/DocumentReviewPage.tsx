@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, Keyboard, type LucideIcon } from "lucide-rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
-import { Alert } from "@/src/components/ui";
+import { Alert, StatusPage } from "@/src/components/ui";
 import { Badge, Button, Kbd, Modal, type Tone } from "@/src/components/ledger";
 import { DocumentViewer } from "@/src/components/ledger/document-viewer";
 import { routes } from "@/src/config/routes";
@@ -52,27 +52,29 @@ const DOC_STATUS: Record<DocStatus, { label: string; tone: Tone }> = {
  * bottom of the fields panel; narrower, they stack.
  */
 export function DocumentReviewPage({ id }: { id: string }) {
-  const { data: doc, error: docError, isPending } = useDocument(id);
-  const { data: app, error: appError } = useApplication(doc?.application_id);
+  const { data: doc, error: docError, isPending, refetch: refetchDoc } = useDocument(id);
+  const { data: app, error: appError, refetch: refetchApp } = useApplication(doc?.application_id);
 
   if (isPending || (doc && !app && !appError)) return <WorkspaceSkeleton />;
   const loadError = docError ?? appError;
   if (!doc || !app) {
     const missing = loadError instanceof ApiError && loadError.status === 404;
-    return (
-      <div className="mx-auto max-w-xl space-y-4 px-6 py-10">
-        <Link href={routes.home} className="inline-flex items-center gap-1 text-body text-ink-2 hover:text-accent">
-          <ChevronLeft aria-hidden className="h-4 w-4" />
-          All applications
-        </Link>
-        <Alert
-          message={
-            missing
-              ? "This document doesn't exist. It may have been deleted, or the link is wrong."
-              : `The document couldn't be loaded: ${loadError?.message ?? "unknown error"}. Check that the API is running, then reload the page.`
-          }
-        />
-      </div>
+    return missing ? (
+      <StatusPage
+        kind="missing"
+        title="This document doesn't exist"
+        message="It may have been deleted, or the link is wrong."
+      />
+    ) : (
+      <StatusPage
+        kind="error"
+        title="The document couldn't be loaded"
+        message={`The review service isn't answering (${loadError?.message ?? "unknown error"}). Check that the backend is running, then try again.`}
+      >
+        <Button variant="primary" onClick={() => (docError ? refetchDoc() : refetchApp())}>
+          Try again
+        </Button>
+      </StatusPage>
     );
   }
   return <Workspace doc={doc} app={app} />;

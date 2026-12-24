@@ -53,7 +53,7 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
           )}
           {!waiting && !editing && loanLine && <span className="whitespace-nowrap">{loanLine}</span>}
           {!editing && !locked && (app.loan || waiting) && (
-            <button onClick={() => setEditing(true)} className="btn-quiet h-7 shrink-0 whitespace-nowrap px-2.5 text-data">
+            <button onClick={() => setEditing(true)} className="l-btn-secondary h-7 shrink-0 px-2.5 text-data">
               {app.loan ? "Change loan" : "Enter loan details"}
             </button>
           )}
@@ -167,16 +167,16 @@ function LoanForm({
       </div>
       <div className="flex flex-wrap items-center justify-end gap-3">
         {!valid && (
-          <span className="text-xs text-text-3">
+          <span className="text-xs text-ink-3">
             {business ? "Enter the amount, years, rate and income" : "Enter the amount, years and rate"}
           </span>
         )}
         {onCancel && (
-          <button type="button" onClick={onCancel} className="btn-quiet">
+          <button type="button" onClick={onCancel} className="l-btn-secondary">
             Cancel
           </button>
         )}
-        <button disabled={!valid || busy} className="btn-quiet">
+        <button disabled={!valid || busy} className="l-btn-secondary">
           {busy ? "Calculating…" : "Calculate"}
         </button>
       </div>
@@ -212,7 +212,7 @@ function Input({
         />
         <span className="shrink-0 pr-2.5 text-xs whitespace-nowrap text-ink-3">{unit}</span>
       </span>
-      {hint && <span className="block text-xs text-text-3">{hint}</span>}
+      {hint && <span className="block text-xs text-ink-3">{hint}</span>}
     </label>
   );
 }
@@ -252,7 +252,7 @@ function Result({
         <div className="space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <p className={cn("flex items-baseline gap-1", provisional ? "text-ink-2" : "text-ink")}>
-              <span className="text-[32px] font-semibold leading-none tabular-nums">{r.score}</span>
+              <span className="text-display font-semibold tabular-nums">{r.score}</span>
               <span className="text-ink-3">/ 100</span>
             </p>
             {provisional ? (
@@ -387,7 +387,7 @@ function Result({
 /** Score bar with the Medium and Low thresholds marked. */
 function Meter({ score, bands, bar }: { score: number; bands: Rating["bands"]; bar: string }) {
   return (
-    <div aria-hidden className="relative h-2 rounded-full bg-subtle">
+    <div aria-hidden className="relative h-2 rounded-full bg-sunken">
       <div className={cn("h-2 rounded-full", bar)} style={{ width: `${score}%` }} />
       {[bands.medium_from, bands.low_from].map((t) => (
         <span key={t} className="absolute -top-0.5 h-3 w-px bg-border-strong" style={{ left: `${t}%` }} />
@@ -402,7 +402,7 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
     return (
       <figure className="rounded-panel border border-line bg-page px-3 py-2">
         <blockquote className="text-data text-ink">{r.summary}</blockquote>
-        <figcaption className="mt-1.5 text-xs text-text-3">
+        <figcaption className="mt-1.5 text-xs text-ink-3">
           Written by DeepSeek (cloud) from the figures below. It explains the score; it doesn&apos;t set it.
         </figcaption>
       </figure>
@@ -411,8 +411,8 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
   if (r.summary_error) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line px-3 py-2 text-data">
-        <p className="text-text-2">No AI summary: {r.summary_error}.</p>
-        <button onClick={onRetry} disabled={retrying} className="btn-quiet px-3 py-1.5">
+        <p className="text-ink-2">No AI summary: {r.summary_error}.</p>
+        <button onClick={onRetry} disabled={retrying} className="l-btn-secondary h-7 px-2.5 text-data">
           Try again
         </button>
       </div>
@@ -420,12 +420,12 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
   }
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-panel border border-line px-3 py-2 text-data">
-      <p className="text-text-2">
+      <p className="text-ink-2">
         {retrying
           ? "DeepSeek is writing a summary…"
           : "DeepSeek can explain this score in words. This sends the applicant's details to DeepSeek, outside the bank."}
       </p>
-      <button onClick={onRetry} disabled={retrying} className="btn-quiet px-3 py-1.5">
+      <button onClick={onRetry} disabled={retrying} className="l-btn-secondary h-7 px-2.5 text-data">
         Explain with DeepSeek
       </button>
     </div>
@@ -435,9 +435,9 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
 function Figure({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) {
   return (
     <div className="px-2 py-2">
-      <dt className="text-xs text-text-3">{label}</dt>
-      <dd className={cn("mt-0.5 whitespace-nowrap text-title font-semibold tabular-nums", bad && "text-bad")}>{value}</dd>
-      {note && <dd className="text-xs text-text-3">{note}</dd>}
+      <dt className="text-xs text-ink-3">{label}</dt>
+      <dd className={cn("mt-0.5 whitespace-nowrap text-title font-semibold tabular-nums", bad && "text-neg")}>{value}</dd>
+      {note && <dd className="text-xs text-ink-3">{note}</dd>}
     </div>
   );
 }

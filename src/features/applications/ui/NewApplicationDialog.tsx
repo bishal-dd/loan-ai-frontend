@@ -57,7 +57,7 @@ export function NewApplicationDialog() {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="btn-primary">
+      <button onClick={() => setOpen(true)} className="l-btn-primary">
         <Plus className="h-4 w-4" />
         New application
       </button>

@@ -8,7 +8,8 @@ import type {
 } from "../types/application";
 
 // GET /applications
-export const getApplications = () => api<Application[]>("/applications");
+// The API has no total count, search or sort yet, so the queue loads up to 500 and does those in the browser.
+export const getApplications = () => api<Application[]>("/applications?limit=500");
 
 // GET /applications/:id
 export const getApplication = (id: string) => api<Application>(`/applications/${id}`);

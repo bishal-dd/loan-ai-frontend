@@ -10,31 +10,33 @@
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  --color-bg: #f8fafc;
-  --color-surface: #ffffff;
-  --color-subtle: #f1f5f9;
-  --color-border: #e2e8f0;
-  --color-border-strong: #cbd5e1;
+  /* The first palette's names, now pointing at the ledger colours below, so older components (repayment card,
+     approval panel, dialogs) match the redesigned screens until they are rewritten with the ledger names. */
+  --color-bg: var(--color-page);
+  --color-surface: var(--color-panel);
+  --color-subtle: var(--color-sunken);
+  --color-border: var(--color-line);
+  --color-border-strong: var(--color-line-strong);
 
-  --color-text: #0f172a;
-  --color-text-2: #475569;
-  --color-text-3: #64748b;
+  --color-text: var(--color-ink);
+  --color-text-2: var(--color-ink-2);
+  --color-text-3: var(--color-ink-3);
 
-  --color-brand: #1e3a5f;
-  --color-primary: #1d4ed8;
-  --color-primary-hover: #1e40af;
-  --color-primary-soft: #eff6ff;
-  --color-primary-line: #bfdbfe;
+  --color-brand: var(--color-accent);
+  --color-primary: var(--color-accent);
+  --color-primary-hover: var(--color-accent-hover);
+  --color-primary-soft: var(--color-accent-soft);
+  --color-primary-line: var(--color-accent-line);
 
-  --color-ok: #047857;
-  --color-ok-soft: #ecfdf5;
-  --color-ok-line: #a7f3d0;
-  --color-warn: #b45309;
-  --color-warn-soft: #fffbeb;
-  --color-warn-line: #fde68a;
-  --color-bad: #b91c1c;
-  --color-bad-soft: #fef2f2;
-  --color-bad-line: #fecaca;
+  --color-ok: var(--color-pos);
+  --color-ok-soft: var(--color-pos-soft);
+  --color-ok-line: var(--color-pos-line);
+  --color-warn: var(--color-caution);
+  --color-warn-soft: var(--color-caution-soft);
+  --color-warn-line: var(--color-caution-line);
+  --color-bad: var(--color-neg);
+  --color-bad-soft: var(--color-neg-soft);
+  --color-bad-line: var(--color-neg-line);
 
   --color-viewer: #1e293b;
 
@@ -107,25 +109,25 @@ body {
 
 /* Buttons: one primary action per area, the rest quiet. */
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-lg px-4 py-2 text-sm font-medium transition-colors duration-150 disabled:cursor-not-allowed;
+  @apply inline-flex items-center justify-center gap-2 rounded-ctl px-3 py-1.5 text-body font-medium transition-colors duration-150 disabled:cursor-not-allowed;
 }
 @utility btn-primary {
   @apply btn bg-primary text-white hover:bg-primary-hover disabled:bg-border disabled:text-text-3;
 }
 @utility btn-approve {
-  @apply btn bg-ok text-white hover:bg-[#065f46] disabled:bg-border disabled:text-text-3;
+  @apply btn bg-accent text-white hover:bg-accent-hover disabled:bg-border disabled:text-text-3;
 }
 @utility btn-danger {
-  @apply btn bg-bad text-white hover:bg-[#991b1b] disabled:bg-border disabled:text-text-3;
+  @apply btn bg-neg text-white hover:bg-neg-hover disabled:bg-border disabled:text-text-3;
 }
 @utility btn-quiet {
   @apply btn border border-border-strong bg-surface text-text hover:bg-subtle disabled:opacity-50;
 }
 @utility input {
-  @apply w-full rounded-lg border border-border-strong bg-surface px-3 py-2 text-sm text-text placeholder:text-text-3 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15 disabled:bg-subtle disabled:text-text-2;
+  @apply w-full rounded-ctl border border-border-strong bg-surface px-2.5 py-1.5 text-data text-text placeholder:text-text-3 focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:bg-subtle disabled:text-text-2;
 }
 @utility card {
-  @apply rounded-xl border border-border bg-surface;
+  @apply rounded-panel border border-border bg-surface;
 }
 
 /* The one animation: a scan line passes over a document while the model reads it. */

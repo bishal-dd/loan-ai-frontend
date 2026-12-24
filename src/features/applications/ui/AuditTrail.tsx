@@ -2,7 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { useState } from "react";
-import { formatTime } from "@/src/lib/format";
+import { formatTime, nu } from "@/src/lib/format";
 import { FIELD_LABELS } from "@/src/features/documents/types/document";
 import { useAudit } from "../hooks/useAudit";
 
@@ -72,7 +72,7 @@ function AuditDetails({ details }: { details: Record<string, unknown> }) {
   if (d.field && "to" in d) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: “${d.from ?? "empty"}” changed to “${d.to ?? "empty"}”`);
   else if (d.field && d.message) parts.push(`${FIELD_LABELS[d.field] ?? d.field}: ${d.message}`);
   if (typeof details.amount === "number")
-    parts.push(`Nu. ${details.amount.toLocaleString("en-IN")} over ${Number(details.tenure_months) / 12} years at ${details.annual_rate}%`);
+    parts.push(`${nu(details.amount)} over ${Number(details.tenure_months) / 12} years at ${details.annual_rate}%`);
   if (typeof details.score === "number") parts.push(`Repayment rating ${details.score}/100, ${d.risk} risk`);
   else if (d.eligibility) parts.push(`Eligibility: ${String(d.eligibility).replace("_", " ")}`);
   if (d.override_reason) parts.push(`Reason: ${d.override_reason}`);

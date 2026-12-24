@@ -1,37 +1,56 @@
 "use client";
 
-import { ChevronRight, CircleAlert, Search } from "lucide-react";
-import Form from "next/form";
+import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, CircleAlert, Search, X } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRef } from "react";
+import { Badge, Button, IconButton } from "@/src/components/ledger";
 import { routes } from "@/src/config/routes";
 import { cn } from "@/src/lib/cn";
-import { formatDate, nu, nuShort } from "@/src/lib/format";
-import { RISK } from "@/src/features/repayment/risk";
+import { formatDate, nu } from "@/src/lib/format";
 import { useApplications } from "./hooks/useApplications";
-import { nextStep, type Step } from "./progress";
+import { attention, isWaiting, status } from "./queue/queueRow";
+import { setQueue, useQueueState, type Filter, type QueueState, type SortKey } from "./queue/queueState";
 import type { Application } from "./types/application";
-import { DocChecklist } from "./ui/DocChecklist";
 import { NewApplicationDialog } from "./ui/NewApplicationDialog";
-import { NextStep } from "./ui/NextStep";
 
-const TABS = [
-  { value: "open", label: "To check" },
+const FILTERS: { value: Filter; label: string }[] = [
+  { value: "action", label: "Needs action" },
+  { value: "waiting", label: "Being read" },
   { value: "approved", label: "Approved" },
   { value: "all", label: "All" },
-] as const;
+];
 
-/** Screen 1: the officer's queue of loan applications. */
+const matchesFilter: Record<Filter, (a: Application) => boolean> = {
+  action: (a) => a.status === "open" && !isWaiting(a),
+  waiting: (a) => isWaiting(a),
+  approved: (a) => a.status === "approved",
+  all: () => true,
+};
+
+const COLUMNS: { key: SortKey; label: string; align?: "right" }[] = [
+  { key: "applicant", label: "Applicant" },
+  { key: "reference", label: "Reference no." },
+  { key: "product", label: "Loan type" },
+  { key: "amount", label: "Amount", align: "right" },
+  { key: "attention", label: "Needs attention", align: "right" },
+  { key: "received", label: "Received", align: "right" },
+];
+
+const sortValue: Record<SortKey, (a: Application) => string | number> = {
+  applicant: (a) => (a.applicant_name ?? "").toLowerCase(),
+  reference: (a) => a.reference ?? "",
+  product: (a) => a.product.name.toLowerCase(),
+  amount: (a) => a.loan?.amount ?? -1,
+  attention: (a) => attention(a).total,
+  received: (a) => a.created_at,
+};
+
+/** Screen 1: the officer's queue. One dense table; the officer works down it. */
 export function ApplicationsPage() {
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Loan applications</h1>
-          <p className="mt-1 text-sm text-text-2">
-            Pick the loan product, upload its documents. The model reads them; you confirm and sign off.
-          </p>
-        </div>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-4">
+        <h1 className="text-heading font-semibold text-ink">Applications</h1>
         <NewApplicationDialog />
       </div>
       <Queue />
@@ -40,215 +59,295 @@ export function ApplicationsPage() {
 }
 
 function Queue() {
-  const params = useSearchParams();
-  const tab = TABS.find((t) => t.value === params.get("status"))?.value ?? "open";
-  const q = (params.get("q") ?? "").trim();
-  const { applications: all, isPending, error } = useApplications();
+  const { applications: all, isPending, error, refetch } = useApplications();
+  const q = useQueueState();
 
-  if (isPending) return <p className="text-sm text-text-3">Loading applications…</p>;
-  if (error) {
-    return (
-      <div role="alert" className="card flex gap-3 border-bad-line bg-bad-soft p-4 text-sm text-bad">
-        <CircleAlert className="mt-0.5 h-5 w-5 shrink-0" />
-        <div>
-          <p className="font-medium">The review service isn&apos;t answering.</p>
-          <p className="mt-1">
-            Start the backend (<code className="rounded bg-surface px-1">uv run uvicorn app.main:app --port 8080</code>{" "}
-            in the backend folder), then reload. ({error.message})
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const open = all.filter((a) => a.status === "open");
-  const steps = new Map(all.map((a) => [a.id, nextStep(a)]));
-  const flagged = open.filter((a) => a.rating?.risk === "high" || a.checks.some((c) => c.severity === "error")).length;
-  const needYou = open.filter((a) => steps.get(a.id)!.tone !== "wait").length;
-  const inReview = open.reduce((sum, a) => sum + (a.loan?.amount ?? 0), 0);
-  const byTab = tab === "all" ? all : all.filter((a) => a.status === tab);
-  const needle = q.toLowerCase();
-  const shown = needle
-    ? byTab.filter((a) =>
-        `${a.applicant_name ?? ""} ${a.reference ?? ""} ${a.product.name}`.toLowerCase().includes(needle),
-      )
-    : byTab;
+  const needle = q.search.trim().toLowerCase();
+  const filtered = all.filter(matchesFilter[q.filter]).filter(
+    (a) =>
+      !needle ||
+      `${a.applicant_name ?? ""} ${a.reference ?? ""} ${a.product.name}`.toLowerCase().includes(needle),
+  );
+  const get = sortValue[q.sort.key];
+  const sorted = [...filtered].sort((x, y) => {
+    const a = get(x);
+    const b = get(y);
+    const c = a < b ? -1 : a > b ? 1 : 0;
+    return (q.sort.dir === "asc" ? c : -c) || x.created_at.localeCompare(y.created_at);
+  });
+  const pages = Math.max(1, Math.ceil(sorted.length / q.pageSize));
+  const page = Math.min(q.page, pages);
+  const rows = sorted.slice((page - 1) * q.pageSize, page * q.pageSize);
+  const counts = Object.fromEntries(FILTERS.map((f) => [f.value, all.filter(matchesFilter[f.value]).length]));
 
   return (
-    <div className="space-y-6">
-      {/* One summary strip: the numbers a lending desk watches */}
-      <dl className="card grid grid-cols-2 divide-border lg:grid-cols-4 lg:divide-x [&>div:nth-child(-n+2)]:border-b [&>div:nth-child(-n+2)]:border-border lg:[&>div:nth-child(-n+2)]:border-b-0">
-        <Stat label="In review" value={String(open.length)} hint={`${needYou} waiting for you`} />
-        <Stat label="Flagged" value={String(flagged)} hint="High risk or documents that disagree" bad={flagged > 0} />
-        <Stat label="Approved" value={String(all.length - open.length)} hint="Signed off, ready to export" />
-        <Stat label="Loan value in review" value={inReview ? nuShort(inReview) : "–"} hint="Total requested, open applications" />
-      </dl>
+    <section aria-label="Application queue" className="rounded-panel border border-line bg-panel">
+      <Toolbar q={q} counts={counts} disabled={isPending || !!error} />
 
-      <div className="card overflow-hidden">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3">
-          <nav className="flex gap-1" aria-label="Filter applications">
-            {TABS.map((t) => {
-              const active = t.value === tab;
-              const count = t.value === "all" ? all.length : all.filter((a) => a.status === t.value).length;
-              return (
-                <Link
-                  key={t.value}
-                  href={routes.applications(t.value, q)}
-                  aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "-mb-px flex items-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium",
-                    active ? "border-primary text-primary" : "border-transparent text-text-2 hover:text-text",
-                  )}
-                >
-                  {t.label}
-                  <span className={cn("rounded-full px-1.5 text-xs", active ? "bg-primary-soft" : "bg-subtle text-text-3")}>
-                    {count}
-                  </span>
-                </Link>
-              );
-            })}
-          </nav>
-          {/* Search lives in the URL, so it can be shared and survives a reload */}
-          <Form action={routes.home} role="search" className="w-full py-2 sm:w-auto">
-            <input type="hidden" name="status" value={tab} />
-            <label className="flex w-full items-center gap-2 rounded-lg border border-border-strong bg-surface px-3 focus-within:border-primary focus-within:ring-2 focus-within:ring-primary/15 sm:w-64">
-              <Search className="h-4 w-4 shrink-0 text-text-3" />
-              <span className="sr-only">Search applications</span>
-              <input
-                key={q}
-                name="q"
-                defaultValue={q}
-                placeholder="Search name, reference or loan"
-                className="w-full min-w-0 bg-transparent py-1.5 text-sm placeholder:text-text-3 focus:outline-none"
-              />
-            </label>
-          </Form>
-        </div>
-
-        {shown.length === 0 ? (
-          <div className="px-6 py-16 text-center">
-            <p className="font-medium">
-              {q ? `No applications match “${q}”` : tab === "approved" ? "Nothing approved yet" : "No applications to check"}
+      {isPending ? (
+        <LoadingRows />
+      ) : error ? (
+        <div role="alert" className="flex items-start gap-3 px-4 py-6 text-body">
+          <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0 text-neg" />
+          <div className="space-y-2">
+            <p className="font-medium text-ink">The application list couldn&apos;t be loaded.</p>
+            <p className="text-ink-2">
+              The review service isn&apos;t answering ({error.message}). Check that the backend is running, then try
+              again.
             </p>
-            <p className="mx-auto mt-1 max-w-sm text-sm text-text-2">
-              {q ? (
-                <Link href={routes.applications(tab)} className="text-primary hover:underline">
-                  Clear the search
-                </Link>
-              ) : (
-                <>
-                  Start one with <span className="font-medium text-text">New application</span>, pick the loan
-                  product, then upload its documents.
-                </>
+            <Button onClick={() => refetch()}>Try again</Button>
+          </div>
+        </div>
+      ) : all.length === 0 ? (
+        <Empty
+          title="No applications yet"
+          body="Start one with New application: pick the loan product, then upload the applicant's documents."
+        />
+      ) : sorted.length === 0 ? (
+        <Empty
+          title={needle ? `No applications match “${q.search.trim()}”` : `Nothing in “${label(q.filter)}”`}
+          body={needle ? "Check the spelling, or search all applications." : "Other filters may have applications."}
+          action={
+            <Button onClick={() => setQueue({ search: "", filter: "all" })}>
+              {needle ? "Clear the search" : "Show all applications"}
+            </Button>
+          }
+        />
+      ) : (
+        <>
+          <Table rows={rows} q={q} />
+          <Pager total={sorted.length} page={page} pages={pages} pageSize={q.pageSize} />
+        </>
+      )}
+    </section>
+  );
+}
+
+const label = (f: Filter) => FILTERS.find((x) => x.value === f)!.label;
+
+function Toolbar({ q, counts, disabled }: { q: QueueState; counts: Record<string, number>; disabled: boolean }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3 border-b border-line px-3 py-2">
+      <div role="radiogroup" aria-label="Show" className="flex rounded-ctl border border-line-strong p-0.5">
+        {FILTERS.map((f) => {
+          const on = q.filter === f.value;
+          return (
+            <button
+              key={f.value}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              disabled={disabled}
+              onClick={() => setQueue({ filter: f.value })}
+              className={cn(
+                "flex h-7 items-center gap-1.5 rounded-ctl px-2.5 text-data font-medium",
+                on ? "bg-accent text-white" : "text-ink-2 hover:bg-sunken hover:text-ink",
               )}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead className="bg-subtle/60">
-                <tr className="border-b border-border text-left text-xs text-text-3">
-                  <th className="px-5 py-2.5 font-medium">Applicant</th>
-                  <th className="px-5 py-2.5 font-medium">Loan requested</th>
-                  <th className="px-5 py-2.5 font-medium">Documents</th>
-                  <th className="px-5 py-2.5 font-medium">Repayment</th>
-                  <th className="px-5 py-2.5 font-medium">Next step</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Received</th>
-                  <th className="w-10" aria-hidden />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {shown.map((a) => (
-                  <Row key={a.id} app={a} step={steps.get(a.id)!} />
-                ))}
-              </tbody>
-            </table>
-            <p className="border-t border-border px-5 py-2.5 text-xs text-text-3">
-              Showing {shown.length} of {all.length} application{all.length === 1 ? "" : "s"}
-            </p>
-          </div>
+            >
+              {f.label}
+              <span className={cn("tabular-nums", on ? "text-white/80" : "text-ink-3")}>{disabled ? "" : counts[f.value]}</span>
+            </button>
+          );
+        })}
+      </div>
+      <label className="ml-auto flex h-8 w-full items-center gap-2 rounded-ctl border border-line-strong bg-panel px-2.5 focus-within:border-accent focus-within:outline-2 focus-within:outline-accent/25 sm:w-72">
+        <Search aria-hidden className="h-4 w-4 shrink-0 text-ink-3" />
+        <span className="sr-only">Search applications</span>
+        <input
+          type="search"
+          value={q.search}
+          onChange={(e) => setQueue({ search: e.target.value })}
+          placeholder="Search name, reference or loan type"
+          className="min-w-0 flex-1 bg-transparent text-data text-ink placeholder:text-ink-3 focus:outline-none [&::-webkit-search-cancel-button]:hidden"
+        />
+        {q.search && (
+          <IconButton label="Clear the search" onClick={() => setQueue({ search: "" })} className="-mr-1.5 h-6 w-6">
+            <X className="h-3.5 w-3.5" />
+          </IconButton>
         )}
+      </label>
+    </div>
+  );
+}
+
+function Table({ rows, q }: { rows: Application[]; q: QueueState }) {
+  const body = useRef<HTMLTableSectionElement>(null);
+
+  // Up/Down move between rows; Enter opens the focused one (it's a link).
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const links = [...(body.current?.querySelectorAll<HTMLAnchorElement>("a[data-row]") ?? [])];
+    const i = links.indexOf(document.activeElement as HTMLAnchorElement);
+    if (i < 0) return;
+    e.preventDefault();
+    links[Math.max(0, Math.min(links.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]?.focus();
+  };
+
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[960px] table-fixed text-data">
+        <caption className="sr-only">
+          Loan applications, {label(q.filter)}. Use Up and Down to move between rows, Enter to open one.
+        </caption>
+        <colgroup>
+          <col className="w-[18%]" />
+          <col className="w-[10%]" />
+          <col className="w-[21%]" />
+          <col className="w-[11%]" />
+          <col className="w-[18%]" />
+          <col className="w-[13%]" />
+          <col className="w-[9%]" />
+        </colgroup>
+        <thead className="border-b border-line bg-page text-left text-xs text-ink-2">
+          <tr>
+            <SortHeader col={COLUMNS[0]} q={q} />
+            <SortHeader col={COLUMNS[1]} q={q} />
+            <SortHeader col={COLUMNS[2]} q={q} />
+            <SortHeader col={COLUMNS[3]} q={q} />
+            <th scope="col" className="whitespace-nowrap px-3 py-2 align-bottom font-semibold leading-5">
+              Status
+            </th>
+            <SortHeader col={COLUMNS[4]} q={q} />
+            <SortHeader col={COLUMNS[5]} q={q} />
+          </tr>
+        </thead>
+        <tbody ref={body} onKeyDown={onKeyDown} className="divide-y divide-line">
+          {rows.map((a) => (
+            <Row key={a.id} app={a} />
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function SortHeader({ col, q }: { col: (typeof COLUMNS)[number]; q: QueueState }) {
+  const active = q.sort.key === col.key;
+  const dir = active ? q.sort.dir : undefined;
+  const Arrow = dir === "desc" ? ArrowDown : ArrowUp;
+  return (
+    <th
+      scope="col"
+      aria-sort={dir === "asc" ? "ascending" : dir === "desc" ? "descending" : "none"}
+      className={cn("whitespace-nowrap px-3 py-2 align-bottom font-semibold leading-5", col.align === "right" && "text-right")}
+    >
+      <button
+        type="button"
+        onClick={() =>
+          setQueue({ sort: { key: col.key, dir: active && q.sort.dir === "asc" ? "desc" : "asc" } })
+        }
+        className={cn(
+          "flex w-full items-center gap-1 rounded-ctl leading-5 hover:text-ink",
+          col.align === "right" && "flex-row-reverse justify-start",
+          active && "text-ink",
+        )}
+      >
+        {col.label}
+        <Arrow aria-hidden className={cn("h-3 w-3", active ? "opacity-100" : "opacity-0")} />
+      </button>
+    </th>
+  );
+}
+
+function Row({ app: a }: { app: Application }) {
+  const s = status(a);
+  const need = attention(a);
+  const name = a.applicant_name || "Unnamed applicant";
+  return (
+    <tr className="group relative hover:bg-sunken/70 has-[a:focus-visible]:bg-accent-soft/60">
+      <td className="px-3 py-1.5 align-top">
+        {/* The link covers the whole row, so the row is one target for mouse and keyboard. */}
+        <Link
+          href={routes.application(a.id)}
+          data-row
+          aria-label={`${name}, ${a.reference ?? "no reference"}, ${a.product.name}. ${s.label}: ${s.detail}.`}
+          className="font-medium text-ink outline-none after:absolute after:inset-0 group-hover:text-accent [overflow-wrap:anywhere]"
+        >
+          {name}
+        </Link>
+      </td>
+      <td className="px-3 py-1.5 align-top tabular-nums text-ink-2">{a.reference || "–"}</td>
+      <td className="px-3 py-1.5 align-top text-ink-2">
+        <span className="block">{a.product.name}</span>
+        <span className="block text-xs text-ink-3">{a.product.category === "business" ? "Business" : "Personal"}</span>
+      </td>
+      <td className="px-3 py-1.5 text-right align-top tabular-nums">
+        {a.loan ? (
+          <span className="text-ink">{nu(a.loan.amount)}</span>
+        ) : (
+          <span className="text-ink-3">Not entered</span>
+        )}
+      </td>
+      <td className="px-3 py-1.5 align-top">
+        <Badge tone={s.tone}>{s.label}</Badge>
+        <span className="mt-0.5 block text-xs text-ink-3">{s.detail}</span>
+      </td>
+      <td className="px-3 py-1.5 text-right align-top">
+        {need.total > 0 ? (
+          <span className="text-ink">{need.parts.join(", ")}</span>
+        ) : (
+          <span className="text-ink-3">None</span>
+        )}
+      </td>
+      <td className="px-3 py-1.5 text-right align-top tabular-nums text-ink-2">{formatDate(a.created_at)}</td>
+    </tr>
+  );
+}
+
+function Pager({ total, page, pages, pageSize }: { total: number; page: number; pages: number; pageSize: number }) {
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(total, page * pageSize);
+  return (
+    <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line px-3 py-2 text-data text-ink-2">
+      <label className="flex items-center gap-2">
+        Rows per page
+        <select
+          value={pageSize}
+          onChange={(e) => setQueue({ pageSize: Number(e.target.value) })}
+          className="h-7 rounded-ctl border border-line-strong bg-panel px-1.5 text-data text-ink focus-visible:border-accent focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-accent"
+        >
+          {[10, 25, 50].map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <span aria-live="polite" className="tabular-nums">
+        {from}–{to} of {total}
+      </span>
+      <div className="flex">
+        <IconButton label="Previous page" disabled={page <= 1} onClick={() => setQueue({ page: page - 1 })}>
+          <ChevronLeft className="h-4 w-4" />
+        </IconButton>
+        <IconButton label="Next page" disabled={page >= pages} onClick={() => setQueue({ page: page + 1 })}>
+          <ChevronRight className="h-4 w-4" />
+        </IconButton>
       </div>
     </div>
   );
 }
 
-function Stat({ label, value, hint, bad }: { label: string; value: string; hint: string; bad?: boolean }) {
+function Empty({ title, body, action }: { title: string; body: string; action?: React.ReactNode }) {
   return (
-    <div className="px-5 py-4">
-      <dt className="text-xs font-medium text-text-3">{label}</dt>
-      <dd className={cn("mt-1 whitespace-nowrap text-xl font-semibold tracking-tight sm:text-2xl", bad ? "text-bad" : "text-text")}>
-        {value}
-      </dd>
-      <dd className="mt-0.5 text-xs text-text-3">{hint}</dd>
+    <div className="space-y-2 px-4 py-12 text-center">
+      <p className="text-body font-medium text-ink">{title}</p>
+      <p className="mx-auto max-w-md text-data text-ink-2">{body}</p>
+      {action && <div className="pt-1">{action}</div>}
     </div>
   );
 }
 
-function initials(name: string | null | undefined) {
-  const parts = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
-}
-
-function Row({ app: a, step }: { app: Application; step: Step }) {
-  const r = a.rating;
+function LoadingRows() {
   return (
-    <tr className="group relative hover:bg-subtle/70">
-      <td className="px-5 py-3.5">
-        <div className="flex items-center gap-3">
-          <span
-            aria-hidden
-            className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-soft text-xs font-semibold text-primary"
-          >
-            {initials(a.applicant_name)}
-          </span>
-          {/* The whole row is the link (stretched over the row), so it's one big target. */}
-          <Link href={routes.application(a.id)} className="after:absolute after:inset-0">
-            <span className="block whitespace-nowrap font-medium text-text group-hover:text-primary">
-              {a.applicant_name || "Unnamed applicant"}
-            </span>
-            <span className="block whitespace-nowrap text-xs text-text-3">
-              {a.product.name} · {a.reference || `#${a.id.slice(0, 8)}`}
-            </span>
-          </Link>
+    <div role="status" aria-label="Loading applications" className="divide-y divide-line">
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="grid grid-cols-[18%_10%_21%_11%_18%_13%_9%] gap-3 px-3 py-3">
+          {Array.from({ length: 7 }, (_, j) => (
+            <div key={j} className="h-3.5 rounded-ctl bg-sunken" />
+          ))}
         </div>
-      </td>
-      <td className="whitespace-nowrap px-5 py-3.5">
-        {a.loan ? (
-          <>
-            <span className="block font-medium">{nu(a.loan.amount)}</span>
-            <span className="block text-xs text-text-3">
-              {+(a.loan.tenure_months / 12).toFixed(1)} years at {a.loan.annual_rate}%
-            </span>
-          </>
-        ) : (
-          <span className="text-text-3">Not entered</span>
-        )}
-      </td>
-      <td className="px-5 py-3.5">
-        <DocChecklist checklist={a.checklist} />
-      </td>
-      <td className="whitespace-nowrap px-5 py-3.5">
-        {r ? (
-          <span className="flex items-center gap-2.5">
-            <span className="w-8 text-right font-semibold tabular-nums">{r.score}</span>
-            <span className={cn("rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset", RISK[r.risk].pill)}>
-              {RISK[r.risk].short}
-            </span>
-          </span>
-        ) : a.product.rating === "none" ? (
-          <span className="text-xs text-text-3">Not scored</span>
-        ) : (
-          <span className="text-text-3">–</span>
-        )}
-      </td>
-      <td className="px-5 py-3.5">
-        <NextStep step={step} />
-      </td>
-      <td className="whitespace-nowrap px-5 py-3.5 text-right text-text-2">{formatDate(a.created_at)}</td>
-      <td className="pr-4 text-text-3 group-hover:text-primary">
-        <ChevronRight className="h-4 w-4" />
-      </td>
-    </tr>
+      ))}
+    </div>
   );
 }

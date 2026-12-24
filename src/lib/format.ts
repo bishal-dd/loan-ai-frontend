@@ -9,12 +9,6 @@ export function nu(n: number | null | undefined) {
   return n == null ? "–" : `Nu. ${Math.round(n).toLocaleString("en-IN")}`;
 }
 
-/** Big totals: 4250000 → "Nu. 42.5 lakh", 23000000 → "Nu. 2.3 crore" */
-export function nuShort(n: number) {
-  if (n >= 1e7) return `Nu. ${+(n / 1e7).toFixed(2)} crore`;
-  if (n >= 1e5) return `Nu. ${+(n / 1e5).toFixed(1)} lakh`;
-  return nu(n);
-}
 
 /** "25,00,000" / "Nu. 2500000" → 2500000 */
 export const parseAmount = (s: string) => Number(s.replace(/[^0-9.]/g, ""));

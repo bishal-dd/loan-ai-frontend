@@ -72,7 +72,7 @@ function Detail({ app }: { app: Application }) {
         </div>
         <dl className="grid grid-cols-2 gap-x-6 gap-y-2 rounded-panel border border-line bg-panel px-4 py-2.5 sm:grid-cols-4">
           <Meta label="Reference no.">
-            <span className="tabular-nums">{app.reference || "None"}</span>
+            <span className="whitespace-nowrap tabular-nums">{app.reference || "None"}</span>
           </Meta>
           <Meta label="Loan type">
             <a

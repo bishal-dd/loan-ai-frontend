@@ -221,7 +221,8 @@ function ChecklistRow({
       }}
     >
       {/* Fixed columns, so badges, next steps and buttons line up on every row. */}
-      <div className="grid grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)_11rem] items-start gap-x-3">
+      {/* Fixed columns from small tablets up; on a phone: name and buttons, then badge, then next step. */}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 sm:grid-cols-[minmax(0,1fr)_8rem_minmax(0,1fr)_11rem] sm:gap-y-0">
         <div className="min-w-0">
           <p className="text-data font-medium text-ink">
             {item.label}
@@ -239,15 +240,15 @@ function ChecklistRow({
             {item.ai_reads ? "read automatically" : "checked by you"}
           </p>
         </div>
-        <div className="pt-px">
+        <div className="order-3 pt-px sm:order-none">
           <Badge tone={badge.tone}>{badge.label}</Badge>
         </div>
-        <p className="pt-px text-data text-ink-2">
+        <p className="order-4 col-span-2 pt-px text-data text-ink-2 empty:hidden sm:order-none sm:col-span-1">
           {locked && item.state === "missing" && item.required
             ? "Not provided before approval"
             : next}
         </p>
-        <div className="flex items-center justify-end gap-2">
+        <div className="order-2 flex flex-wrap items-center justify-end gap-2 sm:order-none">
           {open && !locked && REVIEWABLE.has(open.status) && (
             <Link
               href={routes.document(open.id)}

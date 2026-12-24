@@ -9,7 +9,9 @@ export function Logo() {
       <span className="grid h-7 w-7 place-items-center rounded-ctl bg-accent text-white">
         <ShieldCheck aria-hidden className="h-4 w-4" />
       </span>
-      <span className="whitespace-nowrap text-body font-semibold text-ink">Loan document review</span>
+      <span className="whitespace-nowrap text-body font-semibold text-ink">
+        Loan <span className="hidden sm:inline">document </span>review
+      </span>
     </Link>
   );
 }

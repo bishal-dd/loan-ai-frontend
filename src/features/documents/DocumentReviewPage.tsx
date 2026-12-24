@@ -160,7 +160,7 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
         >
           <ChevronLeft aria-hidden className="h-4 w-4 shrink-0" />
           <span className="truncate font-medium text-ink">{app.applicant_name || "Application"}</span>
-          {app.reference && <span className="shrink-0 tabular-nums text-ink-3">{app.reference}</span>}
+          {app.reference && <span className="shrink-0 whitespace-nowrap tabular-nums text-ink-3">{app.reference}</span>}
         </Link>
         <span aria-hidden className="hidden h-5 w-px bg-line md:block" />
         <span className="hidden truncate text-body text-ink-2 md:inline">{app.product.name}</span>

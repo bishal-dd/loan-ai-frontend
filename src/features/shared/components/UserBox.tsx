@@ -39,7 +39,7 @@ export function UserBox() {
         }}
         placeholder="Type your name"
         className={cn(
-          "l-input w-32 font-medium placeholder:font-normal sm:w-44",
+          "l-input w-28 font-medium placeholder:font-normal sm:w-44",
           !user && "border-caution-line bg-caution-soft placeholder:text-caution",
         )}
       />

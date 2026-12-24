@@ -9,7 +9,12 @@ import { cn } from "@/src/lib/cn";
 import { formatDateTime } from "@/src/lib/format";
 import type { Run } from "@/src/features/shared/hooks/useAction";
 import { useReprocessDocument } from "@/src/features/documents/hooks/useReprocessDocument";
-import { ALLOWED_EXTENSIONS, IN_PROGRESS, REVIEWABLE, type DocumentSummary } from "@/src/features/documents/types/document";
+import {
+  ALLOWED_EXTENSIONS,
+  IN_PROGRESS,
+  REVIEWABLE,
+  type DocumentSummary,
+} from "@/src/features/documents/types/document";
 import { WHO_LABELS } from "@/src/features/products/types/product";
 import { useUploadDocuments } from "../hooks/useUploadDocuments";
 import type { ChecklistItem } from "../types/application";
@@ -30,7 +35,9 @@ export function checklistRow(item: ChecklistItem, all: DocumentSummary[]): Row {
   const docs = all.filter((d) => item.document_ids.includes(d.id));
   const active = docs.filter((d) => d.status !== "rejected");
   const failed = active.find((d) => d.status === "failed");
-  const flagged = active.filter((d) => d.status !== "approved" && d.open_flags > 0);
+  const flagged = active.filter(
+    (d) => d.status !== "approved" && d.open_flags > 0,
+  );
   const toCheck = active.find((d) => REVIEWABLE.has(d.status)) ?? null;
   const flags = flagged.reduce((n, d) => n + d.open_flags, 0);
 
@@ -38,28 +45,83 @@ export function checklistRow(item: ChecklistItem, all: DocumentSummary[]): Row {
   switch (item.state) {
     case "problem":
       return failed
-        ? { item, docs, rank: 0, badge: { label: "Can't read", tone: "neg" }, open: failed,
-            next: "Upload a better copy, or read it again" }
-        : { item, docs, rank: 0.5, badge: { label: "Needs checking", tone: "caution" }, open: flagged[0] ?? toCheck,
-            next: `${flags} flagged value${flags === 1 ? "" : "s"}` };
+        ? {
+            item,
+            docs,
+            rank: 0,
+            badge: { label: "Can't read", tone: "neg" },
+            open: failed,
+            next: "Upload a better copy, or read it again",
+          }
+        : {
+            item,
+            docs,
+            rank: 0.5,
+            badge: { label: "Needs checking", tone: "caution" },
+            open: flagged[0] ?? toCheck,
+            next: `${flags} flagged value${flags === 1 ? "" : "s"}`,
+          };
     case "missing":
       return item.required
-        ? { item, docs, rank: 1, badge: { label: "Missing", tone: "caution" }, open: null, next: "" }
-        : { item, docs, rank: 4, badge: { label: "If needed", tone: "neutral" }, open: null, next: item.note ?? "" };
+        ? {
+            item,
+            docs,
+            rank: 1,
+            badge: { label: "Missing", tone: "caution" },
+            open: null,
+            next: "",
+          }
+        : {
+            item,
+            docs,
+            rank: 4,
+            badge: { label: "If needed", tone: "neutral" },
+            open: null,
+            next: item.note ?? "",
+          };
     case "todo":
-      return { item, docs, rank: 2, badge: { label: "To check", tone: "caution" }, open: toCheck,
-               next: item.ai_reads ? "" : "Compare with what the bank asked for" };
+      return {
+        item,
+        docs,
+        rank: 2,
+        badge: { label: "To check", tone: "caution" },
+        open: toCheck,
+        next: item.ai_reads ? "" : "Compare with what the bank asked for",
+      };
     case "reading":
-      return { item, docs, rank: 3, badge: { label: "Reading", tone: "neutral" }, open: null, next: "" };
+      return {
+        item,
+        docs,
+        rank: 3,
+        badge: { label: "Reading", tone: "neutral" },
+        open: null,
+        next: "",
+      };
     default:
-      return { item, docs, rank: 5, badge: { label: "Approved", tone: "pos" }, open: active[0] ?? null, next: "" };
+      return {
+        item,
+        docs,
+        rank: 5,
+        badge: { label: "Approved", tone: "pos" },
+        open: active[0] ?? null,
+        next: "",
+      };
   }
 }
 
 /** Missing and needs-checking items first; the product's own order within each group. */
-export function sortedChecklist(checklist: ChecklistItem[], docs: DocumentSummary[]) {
+export function sortedChecklist(
+  checklist: ChecklistItem[],
+  docs: DocumentSummary[],
+  locked = false,
+) {
   return checklist
-    .map((item, i) => ({ row: checklistRow(item, docs), i }))
+    .map((item, i) => {
+      const row = checklistRow(item, docs);
+      // Once approved, nothing is left to do: unused "If needed" documents go to the end.
+      if (locked && row.rank === 4) row.rank = 6;
+      return { row, i };
+    })
     .sort((a, b) => a.row.rank - b.row.rank || a.i - b.i)
     .map((x) => x.row);
 }
@@ -78,12 +140,15 @@ export function DocumentChecklist({
   locked: boolean;
   run: Run;
 }) {
-  const rows = sortedChecklist(checklist, docs);
+  const rows = sortedChecklist(checklist, docs, locked);
   const required = checklist.filter((c) => c.required);
   const uploaded = required.filter((c) => c.state !== "missing").length;
 
   return (
-    <section aria-labelledby="docs-heading" className="rounded-panel border border-line bg-panel">
+    <section
+      aria-labelledby="docs-heading"
+      className="rounded-panel border border-line bg-panel"
+    >
       <div className="flex items-baseline justify-between gap-3 border-b border-line px-4 py-3">
         <h2 id="docs-heading" className="text-title font-semibold text-ink">
           Documents
@@ -94,12 +159,19 @@ export function DocumentChecklist({
       </div>
       {docs.length === 0 && !locked && (
         <p className="border-b border-line bg-page px-4 py-2.5 text-data text-ink-2">
-          No documents yet. Upload each one below, or drop a photo or scan (JPG or PNG, up to 20 MB) onto its row.
+          No documents yet. Upload each one below, or drop a photo or scan (JPG
+          or PNG, up to 20 MB) onto its row.
         </p>
       )}
       <ul className="divide-y divide-line">
         {rows.map((r) => (
-          <ChecklistRow key={r.item.key} row={r} applicationId={applicationId} locked={locked} run={run} />
+          <ChecklistRow
+            key={r.item.key}
+            row={r}
+            applicationId={applicationId}
+            locked={locked}
+            run={run}
+          />
         ))}
       </ul>
     </section>
@@ -125,7 +197,9 @@ function ChecklistRow({
 
   const upload = async (files: FileList | null) => {
     if (!files?.length) return;
-    await run(() => uploads.mutateAsync({ requirement: item.key, files: Array.from(files) }));
+    await run(() =>
+      uploads.mutateAsync({ requirement: item.key, files: Array.from(files) }),
+    );
     if (input.current) input.current.value = "";
   };
 
@@ -161,28 +235,42 @@ function ChecklistRow({
             )}
           </p>
           <p className="text-xs text-ink-3">
-            {WHO_LABELS[item.who]}, {item.ai_reads ? "read automatically" : "checked by you"}
+            {WHO_LABELS[item.who]},{" "}
+            {item.ai_reads ? "read automatically" : "checked by you"}
           </p>
         </div>
         <div className="pt-px">
           <Badge tone={badge.tone}>{badge.label}</Badge>
         </div>
         <p className="pt-px text-data text-ink-2">
-          {locked && item.state === "missing" && item.required ? "Not provided before approval" : next}
+          {locked && item.state === "missing" && item.required
+            ? "Not provided before approval"
+            : next}
         </p>
         <div className="flex items-center justify-end gap-2">
           {open && !locked && REVIEWABLE.has(open.status) && (
-            <Link href={routes.document(open.id)} className="l-btn-secondary h-7 px-2.5 text-data">
+            <Link
+              href={routes.document(open.id)}
+              className="l-btn-secondary h-7 px-2.5 text-data"
+            >
               Check
             </Link>
           )}
           {open && (locked || !REVIEWABLE.has(open.status)) && (
-            <Link href={routes.document(open.id)} className="l-btn-secondary h-7 px-2.5 text-data">
+            <Link
+              href={routes.document(open.id)}
+              className="l-btn-secondary h-7 px-2.5 text-data"
+            >
               {open.status === "failed" ? "See why" : "View"}
             </Link>
           )}
           {item.state !== "missing" && !locked && (
-            <Button variant="ghost" loading={busy} onClick={() => input.current?.click()} className="h-7 px-2 text-data">
+            <Button
+              variant="ghost"
+              loading={busy}
+              onClick={() => input.current?.click()}
+              className="h-7 px-2 text-data"
+            >
               Add page
             </Button>
           )}
@@ -214,7 +302,13 @@ function ChecklistRow({
       {docs.length > 0 && (
         <ul className="mt-1.5 space-y-1 border-l border-line pl-3">
           {docs.map((d) => (
-            <DocumentLine key={d.id} d={d} aiReads={item.ai_reads} locked={locked} run={run} />
+            <DocumentLine
+              key={d.id}
+              d={d}
+              aiReads={item.ai_reads}
+              locked={locked}
+              run={run}
+            />
           ))}
         </ul>
       )}
@@ -222,43 +316,46 @@ function ChecklistRow({
   );
 }
 
-const DOC_WORDS: Record<DocumentSummary["status"], string> = {
-  queued: "Waiting to be read",
-  processing: "Being read",
-  needs_review: "Needs checking",
-  ready: "Ready for review",
-  approved: "Approved",
-  rejected: "Rejected",
-  failed: "Couldn't be read",
-};
-
-/** One uploaded file of a checklist item: name, state, when, and "Read again" for a misread one. */
-function DocumentLine({ d, aiReads, locked, run }: { d: DocumentSummary; aiReads: boolean; locked: boolean; run: Run }) {
+/**
+ * One uploaded file of a checklist item: its name and when it was uploaded (the row's badge says its state),
+ * and "Read again" for a misread one.
+ */
+function DocumentLine({
+  d,
+  aiReads,
+  locked,
+  run,
+}: {
+  d: DocumentSummary;
+  aiReads: boolean;
+  locked: boolean;
+  run: Run;
+}) {
   const reprocess = useReprocessDocument();
-  const words = !aiReads && d.status === "ready" ? "To check" : DOC_WORDS[d.status];
   return (
     <li className="flex flex-wrap items-baseline gap-x-2 text-xs">
-      <Link href={routes.document(d.id)} className="min-w-0 text-ink-2 underline-offset-2 hover:text-accent hover:underline [overflow-wrap:anywhere]">
+      <Link
+        href={routes.document(d.id)}
+        className="min-w-0 text-ink-2 underline-offset-2 hover:text-accent hover:underline [overflow-wrap:anywhere]"
+      >
         {d.original_filename}
       </Link>
-      <span className={cn(d.status === "failed" ? "text-neg" : "text-ink-3")}>
-        {words}
-        {d.open_flags > 0 && d.status !== "approved" && !IN_PROGRESS.has(d.status) && (
-          <>, {d.open_flags} open flag{d.open_flags === 1 ? "" : "s"}</>
-        )}
-        , uploaded {formatDateTime(d.created_at)}
+      <span className="text-ink-3">
+        Uploaded {formatDateTime(d.created_at)}
       </span>
-      {aiReads && (d.status === "failed" || d.status === "needs_review") && !locked && (
-        <button
-          type="button"
-          onClick={() => run(() => reprocess.mutateAsync(d.id))}
-          disabled={reprocess.isPending}
-          className="rounded-ctl font-medium text-accent underline-offset-2 hover:underline disabled:text-ink-3"
-          title="Ask for the document to be read again; this replaces its values and any edits"
-        >
-          Read again
-        </button>
-      )}
+      {aiReads &&
+        (d.status === "failed" || d.status === "needs_review") &&
+        !locked && (
+          <button
+            type="button"
+            onClick={() => run(() => reprocess.mutateAsync(d.id))}
+            disabled={reprocess.isPending}
+            className="rounded-ctl font-medium text-accent underline-offset-2 hover:underline disabled:text-ink-3"
+            title="Ask for the document to be read again; this replaces its values and any edits"
+          >
+            Read again
+          </button>
+        )}
     </li>
   );
 }

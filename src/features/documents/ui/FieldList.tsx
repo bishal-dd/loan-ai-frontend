@@ -254,7 +254,7 @@ function FieldRow({
                 }
               }}
               placeholder="Type the value from the document"
-              className={cn("l-input", amount && "text-right tabular-nums")}
+              className={cn("l-input", amount && "tabular-nums")}
             />
             <p id={`${inputId}-help`} className="text-xs text-ink-3">
               {hint && <>{hint}. </>}Enter saves, Esc cancels.
@@ -277,7 +277,7 @@ function FieldRow({
           </div>
         ) : (
           <>
-            <div className={cn("flex min-w-0 items-start gap-1", amount && "justify-end")}>
+            <div className="flex min-w-0 items-start gap-1">
               {unsaved ? (
                 <span className={cn("min-w-0 break-words text-data font-medium text-ink", amount && "tabular-nums")}>
                   {displayValue(name, draft) || "(empty)"}
@@ -364,15 +364,18 @@ function FieldRow({
             </p>
           )}
           {!editing && !field.corrected && field.calculation && (
-            <div className="space-y-0.5 text-xs text-ink-3">
-              <p>
+            <details className="group text-xs text-ink-3">
+              <summary className="cursor-pointer list-none">
                 Original reading:{" "}
                 <span className="text-ink-2">
                   {field.raw_value ? `“${masked ? mask(field.raw_value) : field.raw_value}”` : "none"}
                 </span>
-              </p>
-              <p>How it was calculated: {field.calculation}</p>
-            </div>
+                <span className="ml-1.5 text-accent underline-offset-2 group-open:hidden hover:underline">
+                  How it was calculated
+                </span>
+              </summary>
+              <p className="mt-0.5">{field.calculation}</p>
+            </details>
           )}
           {!editing &&
             !field.corrected &&
@@ -446,9 +449,11 @@ export function FlagNote({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const message =
-    fieldLabel && flag.field_name && flag.message.startsWith(flag.field_name)
-      ? fieldLabel + flag.message.slice(flag.field_name.length)
-      : flag.message;
+    flag.rule === "calculated"
+      ? "Check it against the document" // the badge and the line above already say it was calculated
+      : fieldLabel && flag.field_name && flag.message.startsWith(flag.field_name)
+        ? fieldLabel + flag.message.slice(flag.field_name.length)
+        : flag.message;
 
   if (flag.resolved) {
     return (

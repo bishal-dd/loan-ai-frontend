@@ -1,29 +1,9 @@
 import { Check, CircleAlert, X } from "lucide-react";
 import { cn } from "@/src/lib/cn";
-import { isUsable, type DocType } from "@/src/features/documents/types/document";
 import type { Application, Check as CheckResult } from "../types/application";
 
-const CHECKS: { rule: string; label: string; needs: (types: Set<DocType>, n: number) => boolean }[] = [
-  { rule: "cid_mismatch", label: "Same CID number on every document", needs: (_, n) => n >= 2 },
-  { rule: "name_mismatch", label: "Same name on every document", needs: (_, n) => n >= 2 },
-  {
-    rule: "employer_mismatch",
-    label: "Same employer on payslip and certificate",
-    needs: (t) => t.has("payslip") && t.has("salary_certificate"),
-  },
-  {
-    rule: "salary_mismatch",
-    label: "Salary matches on payslip and certificate",
-    needs: (t) => t.has("payslip") && t.has("salary_certificate"),
-  },
-  { rule: "missing_document", label: "CID card and payslip both provided", needs: () => true },
-];
-
-/** Do the documents agree with each other? */
+/** Do the documents agree with each other? The checks that apply come from the product (backend check_list). */
 export function ChecksPanel({ app }: { app: Application }) {
-  // Only documents the model has finished reading (and that weren't rejected) take part in the checks.
-  const read = app.documents.filter(isUsable);
-  const types = new Set(read.map((d) => d.doc_type));
   const problems = app.checks.filter((c) => c.severity === "error").length;
 
   return (
@@ -42,10 +22,9 @@ export function ChecksPanel({ app }: { app: Application }) {
         )}
       </div>
       <ul className="space-y-3 px-5 py-4">
-        {CHECKS.map((c) => {
-          const found = app.checks.filter((x) => x.rule === c.rule);
-          const ran = c.needs(types, read.length);
-          return <CheckRow key={c.rule} label={c.label} found={found} ran={ran || found.length > 0} />;
+        {app.check_list.map((c) => {
+          const found = app.checks.filter((x) => c.rules.includes(x.rule));
+          return <CheckRow key={c.key} label={c.label} found={found} ran={c.applies || found.length > 0} />;
         })}
       </ul>
     </section>

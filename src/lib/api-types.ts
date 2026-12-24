@@ -36,7 +36,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Application
+         * @description Change the applicant's name, the reference or the loan product (open applications only).
+         */
+        patch: operations["update_application_applications__application_id__patch"];
         trace?: never;
     };
     "/applications/{application_id}/loan": {
@@ -153,6 +157,7 @@ export interface paths {
         /**
          * Upload Document
          * @description Upload one document. Processing happens in the background; poll GET /documents/{id}.
+         *     Documents the AI doesn't read (type `other`) are ready at once for the officer to check.
          */
         post: operations["upload_document_applications__application_id__documents_post"];
         delete?: never;
@@ -320,6 +325,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/products": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Products
+         * @description The bank's loan products and the documents each one needs (app/catalogue.py).
+         */
+        get: operations["list_products_products_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -362,6 +387,12 @@ export interface components {
             applicant_name?: string | null;
             /** Reference */
             reference?: string | null;
+            /**
+             * Product Key
+             * @description Loan product: a key from GET /products
+             * @default consumer_loan
+             */
+            product_key: string;
         };
         /** ApplicationOut */
         ApplicationOut: {
@@ -383,6 +414,17 @@ export interface components {
             approved_at: string | null;
             /** Decision Note */
             decision_note: string | null;
+            product: components["schemas"]["ProductOut"];
+            /**
+             * Checklist
+             * @description The product's documents and how far each has got
+             */
+            checklist: components["schemas"]["ChecklistItemOut"][];
+            /**
+             * Check List
+             * @description The cross-document checks that apply to this product
+             */
+            check_list: components["schemas"]["CheckItemOut"][];
             /**
              * Counts
              * @description documents per status, e.g. {'needs_review': 1, 'ready': 2}
@@ -402,6 +444,18 @@ export interface components {
             eligibility?: components["schemas"]["EligibilityOut"] | null;
             /** @description Repayment ability; only once the loan details are entered */
             rating?: components["schemas"]["RatingOut"] | null;
+        };
+        /** ApplicationUpdate */
+        ApplicationUpdate: {
+            /** Applicant Name */
+            applicant_name?: string | null;
+            /** Reference */
+            reference?: string | null;
+            /**
+             * Product Key
+             * @description Change the loan product (open applications only)
+             */
+            product_key?: string | null;
         };
         /** AuditOut */
         AuditOut: {
@@ -423,12 +477,35 @@ export interface components {
         };
         /** Body_upload_document_applications__application_id__documents_post */
         Body_upload_document_applications__application_id__documents_post: {
-            doc_type: components["schemas"]["DocType"];
             /**
              * File
              * Format: binary
              */
             file: string;
+            /**
+             * Requirement
+             * @description Which of the product's documents this is (a checklist key, e.g. 'guarantor_payslip'). Sets the document type and whose document it is.
+             */
+            requirement?: string | null;
+            /** @description Older form: the document type only */
+            doc_type?: components["schemas"]["DocType"] | null;
+        };
+        /** CheckItemOut */
+        CheckItemOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Rules
+             * @description Check rules (CheckOut.rule) shown under this line
+             */
+            rules: string[];
+            /**
+             * Applies
+             * @description False while the documents it needs aren't read yet
+             */
+            applies: boolean;
         };
         /** CheckOut */
         CheckOut: {
@@ -440,6 +517,38 @@ export interface components {
             /** Document Ids */
             document_ids: string[];
         };
+        /** ChecklistItemOut */
+        ChecklistItemOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "applicant" | "guarantor" | "business" | "property";
+            doc_type: components["schemas"]["DocType"];
+            /**
+             * Ai Reads
+             * @description True: the AI reads it; False: the officer checks it
+             */
+            ai_reads: boolean;
+            /** Required */
+            required: boolean;
+            /** Note */
+            note: string | null;
+            /**
+             * Document Ids
+             * @description Uploaded documents for this requirement (rejected ones included)
+             */
+            document_ids: string[];
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "missing" | "reading" | "todo" | "problem" | "done";
+        };
         /**
          * DocStatus
          * @enum {string}
@@ -449,7 +558,7 @@ export interface components {
          * DocType
          * @enum {string}
          */
-        DocType: "cid_card" | "payslip" | "salary_certificate";
+        DocType: "cid_card" | "payslip" | "salary_certificate" | "trade_licence" | "lagthram" | "bank_statement" | "other";
         /** DocumentOut */
         DocumentOut: {
             /** Id */
@@ -457,6 +566,15 @@ export interface components {
             /** Application Id */
             application_id: string;
             doc_type: components["schemas"]["DocType"];
+            /** Role */
+            role: string;
+            /** Requirement */
+            requirement: string | null;
+            /**
+             * Requirement Label
+             * @description e.g. 'Guarantor's payslip', 'Work order'
+             */
+            requirement_label?: string | null;
             /** Original Filename */
             original_filename: string;
             status: components["schemas"]["DocStatus"];
@@ -489,6 +607,16 @@ export interface components {
             /** Id */
             id: string;
             doc_type: components["schemas"]["DocType"];
+            /**
+             * Role
+             * @description Whose document: applicant or guarantor
+             */
+            role: string;
+            /**
+             * Requirement
+             * @description Which of the product's documents this is (checklist key)
+             */
+            requirement: string | null;
             /** Original Filename */
             original_filename: string;
             status: components["schemas"]["DocStatus"];
@@ -524,10 +652,13 @@ export interface components {
             debt_ratio: number | null;
             /**
              * Max Loan Amount
-             * @description Largest loan the salary supports at this rate and tenure
+             * @description Largest loan the income supports at this rate and tenure
              */
             max_loan_amount: number | null;
-            /** Net Salary */
+            /**
+             * Net Salary
+             * @description The monthly income used: net salary, or the business's net income
+             */
             net_salary: number | null;
             /** Net Salary Source */
             net_salary_source: string | null;
@@ -539,6 +670,31 @@ export interface components {
             policy: {
                 [key: string]: number;
             };
+            /**
+             * Income Source
+             * @enum {string}
+             */
+            income_source: "salary" | "business";
+            /**
+             * Statement Monthly Credits
+             * @description Business: average money in per month on the bank statement(s)
+             */
+            statement_monthly_credits: number | null;
+            /**
+             * Missing Documents
+             * @description The product's required documents not uploaded yet
+             */
+            missing_documents: string[];
+            /**
+             * Interest Only
+             * @description Overdraft: emi is the monthly interest on the full limit
+             */
+            interest_only: boolean;
+            /**
+             * Statement Expected
+             * @description Business: the product asks for a bank statement
+             */
+            statement_expected: boolean;
         };
         /** EligibilityRuleOut */
         EligibilityRuleOut: {
@@ -630,6 +786,11 @@ export interface components {
              * @default 0
              */
             existing_emi: number;
+            /**
+             * Monthly Income
+             * @description Business products only: the business's monthly net income in Nu., from its financial statements
+             */
+            monthly_income?: number | null;
             /** Purpose */
             purpose?: string | null;
         };
@@ -653,6 +814,11 @@ export interface components {
              * @default 0
              */
             existing_emi: number;
+            /**
+             * Monthly Income
+             * @description Business products only: the business's monthly net income in Nu., from its financial statements
+             */
+            monthly_income?: number | null;
             /** Purpose */
             purpose?: string | null;
             /** Updated By */
@@ -662,6 +828,38 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+        };
+        /** ProductOut */
+        ProductOut: {
+            /** Key */
+            key: string;
+            /**
+             * Category
+             * @enum {string}
+             */
+            category: "personal" | "business";
+            /** Name */
+            name: string;
+            /** Summary */
+            summary: string;
+            /** Bob Url */
+            bob_url: string;
+            /**
+             * Rating
+             * @description salary / business: repayment is scored; none: documents and the officer's decision only
+             * @enum {string}
+             */
+            rating: "salary" | "business" | "none";
+            /** Max Tenure Months */
+            max_tenure_months: number;
+            /**
+             * Repayment
+             * @description instalment: equal EMIs; interest_only: overdraft, monthly interest on the limit
+             * @enum {string}
+             */
+            repayment: "instalment" | "interest_only";
+            /** Requirements */
+            requirements: components["schemas"]["RequirementOut"][];
         };
         /** RatingFactorOut */
         RatingFactorOut: {
@@ -723,6 +921,28 @@ export interface components {
             summary_model?: string | null;
             /** Summary At */
             summary_at?: string | null;
+        };
+        /** RequirementOut */
+        RequirementOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "applicant" | "guarantor" | "business" | "property";
+            doc_type: components["schemas"]["DocType"];
+            /**
+             * Ai Reads
+             * @description True: the AI reads it; False: the officer checks it
+             */
+            ai_reads: boolean;
+            /** Required */
+            required: boolean;
+            /** Note */
+            note: string | null;
         };
         /** ReviewDecision */
         ReviewDecision: {
@@ -835,6 +1055,44 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_application_applications__application_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Who is doing this (until logins exist) */
+                "x-user"?: string | null;
+            };
+            path: {
+                application_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationUpdate"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -1353,6 +1611,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_products_products_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProductOut"][];
                 };
             };
         };

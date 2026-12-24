@@ -11,6 +11,9 @@ export type Eligibility = S["EligibilityOut"];
 export type Rating = S["RatingOut"];
 export type LoanRequestIn = S["LoanRequestIn"];
 export type Loan = NonNullable<Application["loan"]>;
+export type ChecklistItem = S["ChecklistItemOut"];
+export type CheckItem = S["CheckItemOut"];
+export type SlotState = ChecklistItem["state"];
 
-export type CreateApplicationInput = { applicant_name?: string; reference?: string };
+export type CreateApplicationInput = { applicant_name?: string; reference?: string; product_key: string };
 export type ApproveApplicationInput = { note?: string; override_reason?: string };

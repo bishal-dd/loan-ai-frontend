@@ -13,6 +13,7 @@ import { useReprocessDocument } from "./hooks/useReprocessDocument";
 import { useReviewDocument } from "./hooks/useReviewDocument";
 import {
   DOC_TYPE_LABELS,
+  docLabel,
   IN_PROGRESS,
   REVIEWABLE,
   type DocumentOut,
@@ -74,6 +75,8 @@ function DocumentReview({
 
   // Neighbours in the application, for prev/next and "next document to review".
   const docs = app.documents;
+  const labelOf = (d: DocumentSummary) =>
+    app.checklist.find((c) => c.document_ids.includes(d.id))?.label ?? DOC_TYPE_LABELS[d.doc_type];
   const index = docs.findIndex((d) => d.id === doc.id);
   const prev = index > 0 ? docs[index - 1] : null;
   const next = index >= 0 && index < docs.length - 1 ? docs[index + 1] : null;
@@ -92,11 +95,11 @@ function DocumentReview({
           {app.reference && <span className="text-text-3">({app.reference})</span>}
         </Link>
         <div className="flex items-center gap-1 rounded-lg border border-border bg-surface p-1">
-          <Pager doc={prev} label="Previous document" Icon={ChevronLeft} />
+          <Pager doc={prev} name={prev && labelOf(prev)} label="Previous document" Icon={ChevronLeft} />
           <span className="px-2 text-xs text-text-3">
             Document {index + 1} of {docs.length}
           </span>
-          <Pager doc={next} label="Next document" Icon={ChevronRight} />
+          <Pager doc={next} name={next && labelOf(next)} label="Next document" Icon={ChevronRight} />
         </div>
       </nav>
 
@@ -108,8 +111,12 @@ function DocumentReview({
         <div className="space-y-4">
           <header className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-semibold tracking-tight">{DOC_TYPE_LABELS[doc.doc_type]}</h1>
-              <StatusBadge status={doc.status} />
+              <h1 className="text-2xl font-semibold tracking-tight">{docLabel(doc)}</h1>
+              {doc.doc_type === "other" && doc.status === "ready" ? (
+                <span className="rounded-full bg-subtle px-2 py-0.5 text-xs font-medium text-text-2">To check</span>
+              ) : (
+                <StatusBadge status={doc.status} />
+              )}
             </div>
             <p className="text-sm text-text-2">
               {reading
@@ -119,6 +126,13 @@ function DocumentReview({
                   : doc.original_filename}
             </p>
           </header>
+
+          {doc.doc_type === "other" && !decided && (
+            <p className="rounded-lg border border-primary-line bg-primary-soft px-3 py-2 text-sm text-text">
+              The AI doesn&apos;t read this kind of document. Look through the image, then approve it if it is what the
+              bank asked for, or reject it with a note.
+            </p>
+          )}
 
           {error && <Alert message={error} onClose={() => setError(null)} className="px-3 py-2" />}
 
@@ -193,7 +207,7 @@ function DocumentReview({
               className="btn-primary w-full"
             >
               {nextToReview
-                ? `Review the next document: ${DOC_TYPE_LABELS[nextToReview.doc_type]}`
+                ? `Review the next document: ${labelOf(nextToReview)}`
                 : "All documents decided. Back to the application"}
             </Link>
           )}
@@ -224,7 +238,17 @@ function summary(fields: number, open: Flag[], seconds: number | null | undefine
   return `Read ${fields} fields${time}. ${open.length} ${open.length > 1 ? "things need" : "thing needs"} your attention.`;
 }
 
-function Pager({ doc, label, Icon }: { doc: DocumentSummary | null; label: string; Icon: LucideIcon }) {
+function Pager({
+  doc,
+  name,
+  label,
+  Icon,
+}: {
+  doc: DocumentSummary | null;
+  name: string | null;
+  label: string;
+  Icon: LucideIcon;
+}) {
   if (!doc)
     return (
       <span aria-hidden className="grid h-7 w-7 place-items-center rounded-md text-border-strong">
@@ -234,8 +258,8 @@ function Pager({ doc, label, Icon }: { doc: DocumentSummary | null; label: strin
   return (
     <Link
       href={routes.document(doc.id)}
-      title={`${label}: ${DOC_TYPE_LABELS[doc.doc_type]}`}
-      aria-label={`${label}: ${DOC_TYPE_LABELS[doc.doc_type]}`}
+      title={`${label}: ${name}`}
+      aria-label={`${label}: ${name}`}
       className="grid h-7 w-7 place-items-center rounded-md text-text-2 hover:bg-bg hover:text-primary"
     >
       <Icon className="h-4 w-4" />

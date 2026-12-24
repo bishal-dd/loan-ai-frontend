@@ -1,5 +1,5 @@
 import { api, ApiError, currentUser, errorMessage, NO_USER_MESSAGE } from "@/src/lib/api-client";
-import type { DocType, DocumentOut } from "@/src/features/documents/types/document";
+import type { DocumentOut } from "@/src/features/documents/types/document";
 import type {
   Application,
   ApproveApplicationInput,
@@ -17,10 +17,15 @@ export const getApplication = (id: string) => api<Application>(`/applications/${
 export const createApplication = (body: CreateApplicationInput) =>
   api<Application>("/applications", { method: "POST", body });
 
-// POST /applications/:id/documents (multipart); the model reads it in the background
-export const uploadDocument = (applicationId: string, docType: DocType, file: File) => {
+// PATCH /applications/:id (name, reference or loan product)
+export const updateApplication = (id: string, body: Partial<CreateApplicationInput>) =>
+  api<Application>(`/applications/${id}`, { method: "PATCH", body });
+
+// POST /applications/:id/documents (multipart). `requirement` is the checklist key ("payslip", "guarantor_cid",
+// "work_order"...): the backend works out the document type and whose it is. The model reads it in the background.
+export const uploadDocument = (applicationId: string, requirement: string, file: File) => {
   const form = new FormData();
-  form.append("doc_type", docType);
+  form.append("requirement", requirement);
   form.append("file", file);
   return api<DocumentOut>(`/applications/${applicationId}/documents`, { method: "POST", form });
 };

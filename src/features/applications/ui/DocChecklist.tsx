@@ -1,29 +1,26 @@
-import { Check, FileText, IdCard, ReceiptText, type LucideIcon } from "lucide-react";
-import { cn } from "@/src/lib/cn";
 import {
-  DOC_TYPE_LABELS,
-  REQUIRED_DOCS,
-  type DocType,
-  type DocumentSummary,
-} from "@/src/features/documents/types/document";
+  Building2,
+  FileCheck2,
+  FileText,
+  IdCard,
+  Landmark,
+  MapPinned,
+  ReceiptText,
+  type LucideIcon,
+} from "lucide-react";
+import { cn } from "@/src/lib/cn";
+import type { DocType } from "@/src/features/documents/types/document";
+import type { ChecklistItem, SlotState } from "../types/application";
 
 export const DOC_ICONS: Record<DocType, LucideIcon> = {
   cid_card: IdCard,
   payslip: ReceiptText,
   salary_certificate: FileText,
+  trade_licence: Building2,
+  lagthram: MapPinned,
+  bank_statement: Landmark,
+  other: FileCheck2,
 };
-
-export type SlotState = "missing" | "reading" | "todo" | "problem" | "done";
-
-/** How far one required document has got (rejected uploads don't count). */
-export function slotState(docs: DocumentSummary[], type: DocType): SlotState {
-  const mine = docs.filter((d) => d.doc_type === type && d.status !== "rejected");
-  if (mine.length === 0) return "missing";
-  if (mine.some((d) => d.status === "queued" || d.status === "processing")) return "reading";
-  if (mine.some((d) => d.status === "failed" || (d.status !== "approved" && d.open_flags > 0))) return "problem";
-  if (mine.every((d) => d.status === "approved")) return "done";
-  return "todo";
-}
 
 export const SLOT_WORDS: Record<SlotState, string> = {
   missing: "Not uploaded",
@@ -33,32 +30,46 @@ export const SLOT_WORDS: Record<SlotState, string> = {
   done: "Approved",
 };
 
-const TILE: Record<SlotState, string> = {
-  missing: "border-dashed border-border-strong text-text-3",
-  reading: "border-primary-line bg-primary-soft text-primary",
-  todo: "border-border-strong bg-surface text-text-2",
-  problem: "border-warn-line bg-warn-soft text-warn",
-  done: "border-ok-line bg-ok-soft text-ok",
+const SEGMENT: Record<SlotState, string> = {
+  missing: "bg-subtle ring-1 ring-inset ring-border-strong",
+  reading: "bg-primary/60",
+  todo: "bg-text-3/50",
+  problem: "bg-warn",
+  done: "bg-ok",
 };
 
-/** The three documents a loan needs, as three small tiles. */
-export function DocChecklist({ docs }: { docs: DocumentSummary[] }) {
+/** The product's required documents as "4 of 7 uploaded" and a bar with one segment per document. */
+export function DocChecklist({ checklist }: { checklist: ChecklistItem[] }) {
+  const required = checklist.filter((c) => c.required);
+  const uploaded = required.filter((c) => c.state !== "missing").length;
+  const approved = required.filter((c) => c.state === "done").length;
+  const problems = required.filter((c) => c.state === "problem").length;
   return (
-    <ul className="flex gap-1.5">
-      {REQUIRED_DOCS.map((t) => {
-        const state = slotState(docs, t);
-        const Icon = DOC_ICONS[t];
-        const label = `${DOC_TYPE_LABELS[t]}: ${SLOT_WORDS[state].toLowerCase()}`;
-        return (
-          <li key={t} title={label} className={cn("relative grid h-8 w-8 place-items-center rounded-lg border", TILE[state])}>
-            <Icon className="h-4 w-4" />
-            <span className="sr-only">{label}</span>
-            {state === "done" && (
-              <Check className="absolute -top-1 -right-1 h-3.5 w-3.5 rounded-full bg-ok p-0.5 text-white" strokeWidth={3} />
-            )}
+    <div className="w-36">
+      <p className="flex items-baseline justify-between gap-2 text-xs">
+        <span className="whitespace-nowrap font-medium text-text">
+          {uploaded} of {required.length}
+          <span className="font-normal text-text-3"> uploaded</span>
+        </span>
+        {problems > 0 ? (
+          <span className="whitespace-nowrap text-warn">{problems} to look at</span>
+        ) : approved > 0 ? (
+          <span className="whitespace-nowrap text-ok">{approved} approved</span>
+        ) : null}
+      </p>
+      <ul className="mt-1.5 flex gap-0.5" aria-label="Required documents">
+        {required.map((c) => (
+          <li
+            key={c.key}
+            title={`${c.label}: ${SLOT_WORDS[c.state].toLowerCase()}`}
+            className={cn("h-1.5 flex-1 rounded-full", SEGMENT[c.state])}
+          >
+            <span className="sr-only">
+              {c.label}: {SLOT_WORDS[c.state].toLowerCase()}
+            </span>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </div>
   );
 }

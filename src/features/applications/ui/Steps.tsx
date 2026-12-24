@@ -1,24 +1,29 @@
 import { Check } from "lucide-react";
 import { cn } from "@/src/lib/cn";
-import { REQUIRED_DOCS } from "@/src/features/documents/types/document";
 import type { Application } from "../types/application";
 
-const LABELS = ["Upload documents", "Check each document", "Compare documents", "Rate repayment", "Approve"];
-
-/** The five stages of checking a loan file (a real sequence, so numbered). */
+/** The stages of checking a loan file (a real sequence, so numbered). Products that aren't scored skip rating. */
 export function Steps({ app }: { app: Application }) {
+  const scored = app.product.rating !== "none";
   const active = app.documents.filter((d) => d.status !== "rejected");
-  const uploaded = REQUIRED_DOCS.every((t) => active.some((d) => d.doc_type === t));
+  const uploaded = app.checklist.every((c) => !c.required || c.state !== "missing");
   const checked = active.length > 0 && active.every((d) => d.status === "approved");
   const consistent = checked && !app.checks.some((c) => c.severity === "error");
   const approved = app.status === "approved";
   const decided = !!app.rating && checked && consistent;
-  const done = [uploaded, checked, consistent || approved, decided || approved, approved];
+  const steps: [string, boolean][] = [
+    ["Upload documents", uploaded],
+    ["Check each document", checked],
+    ["Compare documents", consistent || approved],
+    ...(scored ? [["Rate repayment", decided || approved] as [string, boolean]] : []),
+    ["Approve", approved],
+  ];
+  const done = steps.map(([, d]) => d);
   const current = done.findIndex((d) => !d);
 
   return (
-    <ol className="grid gap-2 sm:grid-cols-5">
-      {LABELS.map((label, i) => {
+    <ol className={cn("grid gap-2", scored ? "sm:grid-cols-5" : "sm:grid-cols-4")}>
+      {steps.map(([label], i) => {
         const state = done[i] ? "done" : i === current ? "current" : "later";
         return (
           <li

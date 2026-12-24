@@ -29,7 +29,7 @@ export function ApplicationsPage() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Loan applications</h1>
           <p className="mt-1 text-sm text-text-2">
-            Upload the CID card, payslip and salary certificate. The model reads them; you confirm and sign off.
+            Pick the loan product, upload its documents. The model reads them; you confirm and sign off.
           </p>
         </div>
         <NewApplicationDialog />
@@ -69,7 +69,9 @@ function Queue() {
   const byTab = tab === "all" ? all : all.filter((a) => a.status === tab);
   const needle = q.toLowerCase();
   const shown = needle
-    ? byTab.filter((a) => `${a.applicant_name ?? ""} ${a.reference ?? ""}`.toLowerCase().includes(needle))
+    ? byTab.filter((a) =>
+        `${a.applicant_name ?? ""} ${a.reference ?? ""} ${a.product.name}`.toLowerCase().includes(needle),
+      )
     : byTab;
 
   return (
@@ -116,7 +118,7 @@ function Queue() {
                 key={q}
                 name="q"
                 defaultValue={q}
-                placeholder="Search name or reference"
+                placeholder="Search name, reference or loan"
                 className="w-full min-w-0 bg-transparent py-1.5 text-sm placeholder:text-text-3 focus:outline-none"
               />
             </label>
@@ -135,8 +137,8 @@ function Queue() {
                 </Link>
               ) : (
                 <>
-                  Start one with <span className="font-medium text-text">New application</span>, then upload the
-                  applicant&apos;s three documents.
+                  Start one with <span className="font-medium text-text">New application</span>, pick the loan
+                  product, then upload its documents.
                 </>
               )}
             </p>
@@ -205,7 +207,9 @@ function Row({ app: a, step }: { app: Application; step: Step }) {
             <span className="block whitespace-nowrap font-medium text-text group-hover:text-primary">
               {a.applicant_name || "Unnamed applicant"}
             </span>
-            <span className="block whitespace-nowrap text-xs text-text-3">{a.reference || `#${a.id.slice(0, 8)}`}</span>
+            <span className="block whitespace-nowrap text-xs text-text-3">
+              {a.product.name} · {a.reference || `#${a.id.slice(0, 8)}`}
+            </span>
           </Link>
         </div>
       </td>
@@ -222,7 +226,7 @@ function Row({ app: a, step }: { app: Application; step: Step }) {
         )}
       </td>
       <td className="px-5 py-3.5">
-        <DocChecklist docs={a.documents} />
+        <DocChecklist checklist={a.checklist} />
       </td>
       <td className="whitespace-nowrap px-5 py-3.5">
         {r ? (
@@ -232,6 +236,8 @@ function Row({ app: a, step }: { app: Application; step: Step }) {
               {RISK[r.risk].short}
             </span>
           </span>
+        ) : a.product.rating === "none" ? (
+          <span className="text-xs text-text-3">Not scored</span>
         ) : (
           <span className="text-text-3">–</span>
         )}

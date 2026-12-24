@@ -39,7 +39,11 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
           <h2 id="elig-heading" className="font-semibold">
             Repayment ability
           </h2>
-          <p className="text-sm text-text-2">Can the applicant repay this loan? Scored from the verified documents.</p>
+          <p className="text-sm text-text-2">
+            {app.product.rating === "business"
+              ? "Can the business repay this loan? Scored from its income and the verified documents."
+              : "Can the applicant repay this loan? Scored from the verified documents."}
+          </p>
         </div>
         {app.loan && !editing && !locked && (
           <button onClick={() => setEditing(true)} className="btn-quiet px-3 py-1.5">
@@ -73,9 +77,13 @@ function LoanForm({
   const [years, setYears] = useState(l ? String(l.tenure_months / 12) : "");
   const [rate, setRate] = useState(l ? String(l.annual_rate) : "");
   const [existing, setExisting] = useState(l?.existing_emi ? String(l.existing_emi) : "");
+  const [income, setIncome] = useState(l?.monthly_income ? String(l.monthly_income) : "");
+  const business = app.product.rating === "business";
+  const overdraft = app.product.repayment === "interest_only";
   const save = useSetLoan(app.id);
   const busy = save.isPending;
-  const valid = num(amount) > 0 && num(years) > 0 && rate.trim() !== "" && num(rate) >= 0;
+  const valid =
+    num(amount) > 0 && num(years) > 0 && rate.trim() !== "" && num(rate) >= 0 && (!business || num(income) > 0);
 
   async function submit(ev: React.FormEvent) {
     ev.preventDefault();
@@ -86,6 +94,7 @@ function LoanForm({
         tenure_months: Math.round(num(years) * 12),
         annual_rate: num(rate),
         existing_emi: Math.round(num(existing) || 0),
+        monthly_income: business ? Math.round(num(income)) : null,
       }),
     );
     if (ok) onDone();
@@ -94,8 +103,22 @@ function LoanForm({
   return (
     <form onSubmit={submit} className="space-y-4 px-5 py-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <Input label="Loan amount" unit="Nu." value={amount} onChange={setAmount} placeholder="e.g. 25,00,000" hint={num(amount) > 0 ? nu(num(amount)) : undefined} />
-        <Input label="Repay over" unit="years" value={years} onChange={setYears} placeholder="e.g. 15" />
+        <Input
+          label={overdraft ? "Overdraft limit" : "Loan amount"}
+          unit="Nu."
+          value={amount}
+          onChange={setAmount}
+          placeholder="e.g. 25,00,000"
+          hint={num(amount) > 0 ? nu(num(amount)) : undefined}
+        />
+        <Input
+          label={overdraft ? "Limit valid for" : "Repay over"}
+          unit="years"
+          value={years}
+          onChange={setYears}
+          placeholder={overdraft ? "e.g. 1" : "e.g. 15"}
+          hint={overdraft ? "An overdraft pays the month's interest; the amount drawn is repaid from sales" : undefined}
+        />
         <Input label="Interest rate" unit="% a year" value={rate} onChange={setRate} placeholder="e.g. 9" />
         <Input
           label="Existing loan repayments"
@@ -105,6 +128,22 @@ function LoanForm({
           placeholder="0 if none"
           hint="EMIs the applicant already pays on other loans"
         />
+        {business && (
+          <div className="sm:col-span-2">
+            <Input
+              label="Monthly net income of the business"
+              unit="Nu./month"
+              value={income}
+              onChange={setIncome}
+              placeholder="e.g. 1,50,000"
+              hint={
+                num(income) > 0
+                  ? `${nu(num(income))} a month. Profit after costs, from the financial statements`
+                  : "Profit after costs, from the financial statements. The bank statement is used to back it up"
+              }
+            />
+          </div>
+        )}
       </div>
       <div className="flex justify-end gap-2">
         {onCancel && (
@@ -113,7 +152,13 @@ function LoanForm({
           </button>
         )}
         <button disabled={!valid || busy} className="btn-primary">
-          {busy ? "Rating…" : valid ? "Rate repayment ability" : "Fill in amount, years and rate"}
+          {busy
+            ? "Rating…"
+            : valid
+              ? "Rate repayment ability"
+              : business
+                ? "Fill in amount, years, rate and income"
+                : "Fill in amount, years and rate"}
         </button>
       </div>
     </form>
@@ -167,9 +212,13 @@ function Result({
   retrying: boolean;
 }) {
   const risk = RISK[r.risk];
-  const limit = e.policy.max_debt_ratio;
-  // "Most they can borrow" is worked out over the loan's years, or fewer if they would retire first.
-  const yearsToRetire = e.age == null ? Infinity : Math.max(e.policy.max_age_at_end - e.age, 0);
+  const business = e.income_source === "business";
+  const overdraft = e.interest_only;
+  const outOf = r.factors.reduce((sum, f) => sum + f.max_points, 0);
+  const limit = business ? e.policy.business_max_debt_ratio : e.policy.max_debt_ratio;
+  // "Most they can borrow" is worked out over the loan's years, or fewer if they would retire first
+  // (salaried applicants only: a business doesn't retire).
+  const yearsToRetire = business || e.age == null ? Infinity : Math.max(e.policy.max_age_at_end - e.age, 0);
   const maxYears = Math.min(loan.tenure_months / 12, yearsToRetire);
   const failed = e.rules.filter((x) => x.status === "fail").length;
   const passed = e.rules.filter((x) => x.status === "pass").length;
@@ -227,17 +276,31 @@ function Result({
             </li>
           ))}
         </ul>
+        {outOf !== 100 && (
+          <p className="mt-2 text-xs text-text-3">
+            {outOf} points in all, scaled to 100: this product asks for no bank statement, so income evidence is left
+            out.
+          </p>
+        )}
       </div>
 
       <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border text-center">
-        <Figure label="Monthly EMI" value={nu(e.emi)} />
         <Figure
-          label="Of net salary"
+          label={overdraft ? "Monthly interest" : "Monthly EMI"}
+          value={nu(e.emi)}
+          note={overdraft ? "on the full limit" : undefined}
+        />
+        <Figure
+          label={business ? "Of monthly income" : "Of net salary"}
           value={e.debt_ratio == null ? "–" : `${Math.round(e.debt_ratio * 100)}%`}
           note={`limit ${Math.round(limit * 100)}%`}
           bad={e.debt_ratio != null && e.debt_ratio > limit}
         />
-        <Figure label="Most they can borrow" value={nu(e.max_loan_amount)} note={`over ${maxYears} years`} />
+        <Figure
+          label={overdraft ? "Largest limit" : "Most they can borrow"}
+          value={nu(e.max_loan_amount)}
+          note={overdraft ? "interest within the limit" : `over ${maxYears} years`}
+        />
       </dl>
 
       <details className="group rounded-xl border border-border">

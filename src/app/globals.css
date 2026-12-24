@@ -2,48 +2,18 @@
 /* Inter is bundled from node_modules (no Google Fonts link): the app must work offline inside the bank. */
 @import "@fontsource-variable/inter";
 
-/*
-  Design tokens: simple and clean. White surfaces on a light slate background, one blue for actions,
-  and green / amber / red used only for meaning (verified, needs a look, wrong).
-*/
+/* Design tokens. The app is light only: it looks the same when the computer is in dark mode. */
+:root {
+  color-scheme: light;
+}
 @theme inline {
   --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
-  /* The first palette's names, now pointing at the ledger colours below, so older components (repayment card,
-     approval panel, dialogs) match the redesigned screens until they are rewritten with the ledger names. */
-  --color-bg: var(--color-page);
-  --color-surface: var(--color-panel);
-  --color-subtle: var(--color-sunken);
-  --color-border: var(--color-line);
-  --color-border-strong: var(--color-line-strong);
-
-  --color-text: var(--color-ink);
-  --color-text-2: var(--color-ink-2);
-  --color-text-3: var(--color-ink-3);
-
-  --color-brand: var(--color-accent);
-  --color-primary: var(--color-accent);
-  --color-primary-hover: var(--color-accent-hover);
-  --color-primary-soft: var(--color-accent-soft);
-  --color-primary-line: var(--color-accent-line);
-
-  --color-ok: var(--color-pos);
-  --color-ok-soft: var(--color-pos-soft);
-  --color-ok-line: var(--color-pos-line);
-  --color-warn: var(--color-caution);
-  --color-warn-soft: var(--color-caution-soft);
-  --color-warn-line: var(--color-caution-line);
-  --color-bad: var(--color-neg);
-  --color-bad-soft: var(--color-neg-soft);
-  --color-bad-line: var(--color-neg-line);
-
-  --color-viewer: #1e293b;
-
   /*
     Ledger tokens (2026-12-24 redesign). Calm and precise: white and neutral greys, one deep navy for primary
     actions and the active state only, green / amber / red only for status and always next to a word.
-    The review screen uses these; the other screens move over to them next, then the tokens above go.
+    Every screen uses these; there are no other colour names.
     All text pairs pass WCAG AA on white and on --color-page.
   */
   --color-page: #f5f7f9;
@@ -86,17 +56,21 @@
   --text-heading--line-height: 28px;
 
   --shadow-modal: 0 8px 24px rgb(31 41 51 / 0.16);
+
+  /* The repayment score: the one large number on any screen. */
+  --text-display: 32px;
+  --text-display--line-height: 1;
 }
 
 body {
-  @apply bg-bg font-sans text-text;
+  @apply bg-page font-sans text-ink;
   font-feature-settings: "tnum" 1, "cv11" 1; /* numbers line up; single-storey a is easier to read */
 }
 
 /* In the base layer, so a component's own focus style (e.g. focus:outline-none + a ring) can override it. */
 @layer base {
   :focus-visible {
-    outline: 2px solid var(--color-primary);
+    outline: 2px solid var(--color-accent);
     outline-offset: 2px;
   }
 
@@ -105,29 +79,6 @@ body {
   summary {
     cursor: pointer;
   }
-}
-
-/* Buttons: one primary action per area, the rest quiet. */
-@utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-ctl px-3 py-1.5 text-body font-medium transition-colors duration-150 disabled:cursor-not-allowed;
-}
-@utility btn-primary {
-  @apply btn bg-primary text-white hover:bg-primary-hover disabled:bg-border disabled:text-text-3;
-}
-@utility btn-approve {
-  @apply btn bg-accent text-white hover:bg-accent-hover disabled:bg-border disabled:text-text-3;
-}
-@utility btn-danger {
-  @apply btn bg-neg text-white hover:bg-neg-hover disabled:bg-border disabled:text-text-3;
-}
-@utility btn-quiet {
-  @apply btn border border-border-strong bg-surface text-text hover:bg-subtle disabled:opacity-50;
-}
-@utility input {
-  @apply w-full rounded-ctl border border-border-strong bg-surface px-2.5 py-1.5 text-data text-text placeholder:text-text-3 focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:bg-subtle disabled:text-text-2;
-}
-@utility card {
-  @apply rounded-panel border border-border bg-surface;
 }
 
 /* Ledger controls. One set, every state: hover, focus (the global outline), disabled, loading (aria-busy). */
@@ -148,6 +99,9 @@ body {
 }
 @utility l-btn-ghost {
   @apply l-btn border-transparent bg-transparent text-ink-2 hover:bg-sunken hover:text-ink disabled:text-ink-3;
+}
+@utility l-textarea {
+  @apply block w-full resize-y rounded-ctl border border-line-strong bg-panel px-2.5 py-1.5 text-data text-ink placeholder:text-ink-3 focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:bg-sunken disabled:text-ink-2;
 }
 @utility l-input {
   @apply h-8 w-full rounded-ctl border border-line-strong bg-panel px-2.5 text-data text-ink placeholder:text-ink-3 focus:border-accent focus:outline-2 focus:outline-offset-0 focus:outline-accent/25 disabled:bg-sunken disabled:text-ink-2 aria-invalid:border-neg;

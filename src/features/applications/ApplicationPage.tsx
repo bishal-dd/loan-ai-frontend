@@ -3,7 +3,7 @@
 import { ChevronLeft, ExternalLink, Info } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Alert } from "@/src/components/ui";
+import { Alert, StatusPage } from "@/src/components/ui";
 import { Badge, Button } from "@/src/components/ledger";
 import { routes } from "@/src/config/routes";
 import { ApiError } from "@/src/lib/api-client";
@@ -27,21 +27,22 @@ export function ApplicationPage({ id }: { id: string }) {
   if (isPending) return <PageSkeleton />;
   if (!app) {
     const missing = loadError instanceof ApiError && loadError.status === 404;
-    return (
-      <div className="mx-auto max-w-xl space-y-4 px-4 py-8">
-        <BackLink />
-        <div role="alert" className="space-y-3 rounded-panel border border-line bg-panel px-4 py-4 text-body">
-          <p className="font-medium text-ink">
-            {missing ? "This application doesn't exist." : "The application couldn't be loaded."}
-          </p>
-          <p className="text-ink-2">
-            {missing
-              ? "It may have been deleted, or the link is wrong."
-              : `The review service isn't answering (${loadError?.message ?? "unknown error"}). Check that the backend is running.`}
-          </p>
-          {!missing && <Button onClick={() => refetch()}>Try again</Button>}
-        </div>
-      </div>
+    return missing ? (
+      <StatusPage
+        kind="missing"
+        title="This application doesn't exist"
+        message="It may have been deleted, or the link is wrong."
+      />
+    ) : (
+      <StatusPage
+        kind="error"
+        title="The application couldn't be loaded"
+        message={`The review service isn't answering (${loadError?.message ?? "unknown error"}). Check that the backend is running, then try again.`}
+      >
+        <Button variant="primary" onClick={() => refetch()}>
+          Try again
+        </Button>
+      </StatusPage>
     );
   }
   return <Detail app={app} />;
@@ -212,7 +213,7 @@ export function PageSkeleton() {
 /** Guarantees, letters of credit and loans against deposits, gold or shares aren't repaid from income. */
 function NotScored({ name }: { name: string }) {
   return (
-    <section className="card flex gap-3 px-4 py-3 text-data">
+    <section className="flex gap-3 rounded-panel border border-line bg-panel px-4 py-3 text-data">
       <Info className="mt-0.5 h-4 w-4 shrink-0 text-ink-3" aria-hidden />
       <div>
         <h2 className="font-semibold text-ink">No repayment score for this product</h2>

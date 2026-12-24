@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, CircleAlert, Download } from "lucide-react";
+import { Check, CircleAlert, Download, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Modal } from "@/src/components/ledger";
@@ -37,11 +37,14 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
   const errors = app.checks.filter((c) => c.severity === "error");
   const failed = (app.eligibility?.rules ?? []).filter((r) => r.status === "fail");
   // What the officer is asked to accept when approving with problems open (shown in the dialog).
-  const reasons = [
-    ...errors.map((c) => c.message),
-    ...openWarnings(app).map((c) => c.message),
-    ...failed.map((r) => `Fails a lending rule: ${r.message}`),
-    ...problems.filter((p) => p.key === "missing" || p.key === "risk").map((p) => p.text.replace(/^./, (c) => c.toUpperCase())),
+  // Each open item keeps its own colour, as everywhere else: red for real problems, amber for things to settle.
+  const up = (t: string) => t.replace(/^./, (c) => c.toUpperCase());
+  const reasons: { text: string; red: boolean }[] = [
+    ...errors.map((c) => ({ text: c.message, red: true })),
+    ...failed.map((r) => ({ text: `Fails a lending rule: ${r.message}`, red: true })),
+    ...problems.filter((p) => p.key === "risk").map((p) => ({ text: up(p.text), red: true })),
+    ...openWarnings(app).map((c) => ({ text: c.message, red: false })),
+    ...problems.filter((p) => p.key === "missing").map((p) => ({ text: up(p.text), red: false })),
   ];
 
   async function approve(overrideReason?: string) {
@@ -104,7 +107,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
             onChange={(e) => setNote(e.target.value)}
             disabled={!canApprove}
             rows={2}
-            className="input resize-none"
+            className="l-textarea"
           />
         </label>
         <Button
@@ -129,7 +132,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
           <>
             <Button onClick={() => setConfirming(false)}>Cancel</Button>
             <Button
-              variant="danger"
+              variant="primary"
               loading={approval.isPending}
               disabled={!reason.trim()}
               onClick={() => reason.trim() && approve(reason.trim())}
@@ -140,9 +143,19 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
         }
       >
         <p>The application is approved, and these stay recorded as open, with your reason:</p>
-        <ul className="list-disc space-y-0.5 rounded-panel border border-neg-line bg-neg-soft py-2 pr-3 pl-7 text-neg">
+        <ul className="space-y-1 rounded-panel border border-line bg-page px-3 py-2">
           {reasons.map((m, i) => (
-            <li key={i}>{tidy(m)}</li>
+            <li key={i} className={cn("flex items-start gap-1.5", m.red ? "text-neg" : "text-caution")}>
+              {m.red ? (
+                <X aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} />
+              ) : (
+                <CircleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={2.5} />
+              )}
+              <span>
+                <span className="sr-only">{m.red ? "Problem: " : "To settle: "}</span>
+                {tidy(m.text)}
+              </span>
+            </li>
           ))}
         </ul>
         <label className="block space-y-1">
@@ -151,7 +164,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
-            className="input"
+            className="l-textarea"
             placeholder="e.g. A guarantor with a steady salary has been added to the loan."
           />
         </label>
@@ -226,7 +239,7 @@ function OtherDecisions({ app, run, canReturn = true }: { app: Application; run:
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             rows={3}
-            className="input"
+            className="l-textarea"
             placeholder={
               returning
                 ? "e.g. A payslip from the last 3 months and the family tree with the NOC."
@@ -351,11 +364,11 @@ export function ExportButtons({ app, run }: { app: Application; run: Run }) {
   const save = (format: "json" | "csv") => run(() => downloadExport(app, format));
   return (
     <div className="flex items-center gap-2">
-      <button onClick={() => save("csv")} className="btn-primary">
+      <button onClick={() => save("csv")} className="l-btn-primary">
         <Download className="h-4 w-4" />
         Download for Excel
       </button>
-      <button onClick={() => save("json")} className="btn-quiet">
+      <button onClick={() => save("json")} className="l-btn-secondary">
         Download JSON
       </button>
     </div>

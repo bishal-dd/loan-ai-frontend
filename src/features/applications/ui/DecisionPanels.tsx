@@ -1,51 +1,46 @@
 "use client";
 
 import { Check, Download } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { Button, Modal } from "@/src/components/ledger";
+import { routes } from "@/src/config/routes";
 import { ApiError } from "@/src/lib/api-client";
-import { formatTime } from "@/src/lib/format";
+import { cn } from "@/src/lib/cn";
+import { formatDateTime, keepAmounts } from "@/src/lib/format";
+import { RISK } from "@/src/features/repayment/risk";
 import type { Run } from "@/src/features/shared/hooks/useAction";
 import { downloadExport } from "../api/applications";
 import { useApproveApplication } from "../hooks/useApproveApplication";
 import type { Application } from "../types/application";
+import { goTo, isProvisional, workItems } from "../work";
 
-/** The officer's sign-off. Open problems don't block it, but need a reason for the audit trail. */
+/**
+ * The officer's sign-off, kept in view beside the application. It lists what still stands in the way (the same
+ * list as the header), gives the repayment rating in one line, and holds the decision.
+ * The Approve button is solid navy only when nothing is left; with open problems the officer can still approve,
+ * but must give a reason (saved in the audit trail).
+ */
 export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
   const [note, setNote] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
-  const dialog = useRef<HTMLDialogElement>(null);
   const approval = useApproveApplication(app.id);
+  const router = useRouter();
 
-  const active = app.documents.filter((d) => d.status !== "rejected");
-  const undecided = active.filter((d) => d.status !== "approved");
-  const docsDone = active.length > 0 && undecided.length === 0;
+  const items = workItems(app);
+  const blocking = items.filter((i) => i.blocks);
+  const problems = items.filter((i) => !i.blocks);
+  const canApprove = blocking.length === 0;
+  const clear = items.length === 0;
   const errors = app.checks.filter((c) => c.severity === "error");
   const failed = (app.eligibility?.rules ?? []).filter((r) => r.status === "fail");
-  const highRisk = app.rating?.risk === "high";
-  const problems = [
+  // What the officer is asked to accept when approving with problems open (shown in the dialog).
+  const reasons = [
     ...errors.map((c) => c.message),
     ...failed.map((r) => `Fails a lending rule: ${r.message}`),
-    ...(highRisk && app.rating ? [`High repayment risk (score ${app.rating.score}/100)`] : []),
+    ...problems.filter((p) => p.key === "missing" || p.key === "risk").map((p) => p.text.replace(/^./, (c) => c.toUpperCase())),
   ];
-  const ready = docsDone && !!app.loan;
-  const hint =
-    app.documents.length === 0
-      ? "Upload the applicant's documents to begin."
-      : active.length === 0
-        ? "Every document was rejected."
-        : undecided.length > 0
-          ? `Check and approve each document first (${undecided.length} left).`
-          : !app.loan
-            ? "Enter the loan details to rate repayment ability."
-            : problems.length > 0
-              ? "There are open problems. You can still approve, with a reason."
-              : `Documents verified. Repayment risk: ${app.rating?.risk ?? "not rated"}.`;
-
-  useEffect(() => {
-    if (confirming) dialog.current?.showModal();
-    else dialog.current?.close();
-  }, [confirming]);
 
   async function approve(overrideReason?: string) {
     const body = { note: note.trim() || undefined, override_reason: overrideReason };
@@ -55,7 +50,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
         await approval.mutateAsync(body);
       } catch (e) {
         // 409 + open problems: let the officer approve anyway, with a reason for the audit log.
-        if (!overrideReason && e instanceof ApiError && e.status === 409 && problems.length > 0) {
+        if (!overrideReason && e instanceof ApiError && e.status === 409) {
           needsReason = true;
           return;
         }
@@ -67,82 +62,137 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
   }
 
   return (
-    <section className="card px-5 py-4" aria-labelledby="decision-heading">
-      <h2 id="decision-heading" className="font-semibold">
+    <section aria-labelledby="decision-heading" className="rounded-panel border border-line bg-panel">
+      <h2 id="decision-heading" className="border-b border-line px-4 py-3 text-title font-semibold text-ink">
         Your decision
       </h2>
-      <p className="mt-0.5 text-sm text-text-2">{hint}</p>
-      <textarea
-        value={note}
-        onChange={(e) => setNote(e.target.value)}
-        placeholder="Note for the loan file (optional)"
-        aria-label="Note for the loan file"
-        disabled={!ready}
-        rows={2}
-        className="input mt-3 resize-none"
-      />
-      <button onClick={() => approve()} disabled={!ready || approval.isPending} className="btn-approve mt-3 w-full py-2.5">
-        <Check className="h-4 w-4" />
-        Approve application
-      </button>
-
-      <dialog
-        ref={dialog}
-        onClose={() => setConfirming(false)}
-        className="m-auto w-full max-w-lg rounded-xl border border-border p-0 shadow-xl backdrop:bg-text/40"
-      >
-        <form
-          method="dialog"
-          onSubmit={(e) => {
-            e.preventDefault();
-            if (reason.trim()) approve(reason.trim());
-          }}
-          className="space-y-4 p-6 text-sm"
-        >
+      <div className="space-y-3 px-4 py-3 text-data">
+        {items.length > 0 ? (
           <div>
-            <h3 className="text-lg font-semibold">Approve despite these problems?</h3>
-            <p className="mt-1 text-text-2">These are still open:</p>
+            <p className="font-medium text-ink">{canApprove ? "Open before approving" : "Still to do"}</p>
+            <ul className="mt-1 space-y-1">
+              {items.map((i) => (
+                <li key={i.key} className="flex items-baseline justify-between gap-2">
+                  <span className={cn(SERIOUS.has(i.key) ? "text-neg" : "text-ink-2")}>
+                    {i.text.replace(/^./, (c) => c.toUpperCase())}
+                  </span>
+                  {i.target && (
+                    <button
+                      type="button"
+                      onClick={() => goTo(i.target!, router.push, routes.document)}
+                      className="shrink-0 rounded-ctl text-xs font-medium text-accent underline-offset-2 hover:underline"
+                    >
+                      Go
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
           </div>
-          <ul className="space-y-1.5 rounded-lg border border-bad-line bg-bad-soft p-3 text-bad">
-            {problems.map((m, i) => (
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
-          <label className="block space-y-1.5">
-            <span className="font-medium">Why is it safe to approve? This is saved in the audit trail.</span>
-            <textarea
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
-              rows={3}
-              required
-              autoFocus
-              className="input"
-              placeholder="e.g. A guarantor with a steady salary has been added to the loan."
-            />
-          </label>
-          <div className="flex justify-end gap-2">
-            <button type="button" onClick={() => setConfirming(false)} className="btn-quiet">
-              Cancel
-            </button>
-            <button disabled={!reason.trim() || approval.isPending} className="btn-danger">
+        ) : (
+          <p className="text-ink-2">Every document is approved and nothing is open.</p>
+        )}
+
+        <RatingLine app={app} />
+
+        <label className="block space-y-1">
+          <span className="text-xs text-ink-3">Note for the loan file (optional)</span>
+          <textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            disabled={!canApprove}
+            rows={2}
+            className="input resize-none"
+          />
+        </label>
+        <Button
+          variant={clear ? "primary" : "secondary"}
+          onClick={() => approve()}
+          disabled={!canApprove}
+          loading={approval.isPending}
+          className="w-full"
+        >
+          <Check aria-hidden className="h-4 w-4" />
+          {canApprove && !clear ? "Approve with a reason…" : "Approve application"}
+        </Button>
+        {!canApprove && <p className="text-xs text-ink-3">Available when the items above are done.</p>}
+      </div>
+
+      <Modal
+        open={confirming}
+        title="Approve despite open problems?"
+        onClose={() => setConfirming(false)}
+        footer={
+          <>
+            <Button onClick={() => setConfirming(false)}>Cancel</Button>
+            <Button
+              variant="danger"
+              loading={approval.isPending}
+              disabled={!reason.trim()}
+              onClick={() => reason.trim() && approve(reason.trim())}
+            >
               Approve with this reason
-            </button>
-          </div>
-        </form>
-      </dialog>
+            </Button>
+          </>
+        }
+      >
+        <p>The application is approved, and these stay recorded as open, with your reason:</p>
+        <ul className="list-disc space-y-0.5 rounded-panel border border-neg-line bg-neg-soft py-2 pr-3 pl-7 text-neg">
+          {reasons.map((m, i) => (
+            <li key={i}>{keepAmounts(m)}</li>
+          ))}
+        </ul>
+        <label className="block space-y-1">
+          <span className="font-medium text-ink">Why is it safe to approve? (required, saved in the audit trail)</span>
+          <textarea
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            rows={3}
+            className="input"
+            placeholder="e.g. A guarantor with a steady salary has been added to the loan."
+          />
+        </label>
+      </Modal>
     </section>
+  );
+}
+
+/** Red only for real problems: documents that disagree, a failed lending rule, high risk. */
+const SERIOUS = new Set(["failed", "mismatches", "rules", "risk"]);
+
+const RISK_TEXT = { low: "text-pos", medium: "text-caution", high: "text-neg" } as const;
+
+/** The repayment rating in one line: provisional until the documents are approved. */
+function RatingLine({ app }: { app: Application }) {
+  const r = app.rating;
+  let text: React.ReactNode;
+  if (app.product.rating === "none") text = "Not scored for this product";
+  else if (!app.loan) text = "Not rated yet: no loan details";
+  else if (!r) text = "Not rated yet";
+  else if (isProvisional(app)) text = <>Provisional {r.score}/100, based on documents not yet checked</>;
+  else
+    text = (
+      <>
+        {r.score}/100, <span className={RISK_TEXT[r.risk]}>{RISK[r.risk].label}</span>
+      </>
+    );
+  return (
+    <p className="flex items-baseline justify-between gap-2 border-t border-line pt-2.5">
+      <span className="text-ink-3">Repayment</span>
+      <span className="text-right text-ink-2">{text}</span>
+    </p>
   );
 }
 
 export function ApprovedPanel({ app }: { app: Application }) {
   return (
-    <section className="rounded-xl border border-ok-line bg-ok-soft px-5 py-4 text-sm">
+    <section className="rounded-panel border border-pos-line bg-pos-soft px-4 py-3 text-data">
       <h2 className="flex items-center gap-2 font-semibold text-ok">
         <Check className="h-4 w-4" />
         Application approved
       </h2>
       <p className="mt-1 text-text-2">
-        Signed off by <span className="font-medium text-text">{app.approved_by}</span> on {formatTime(app.approved_at)}.
+        Signed off by <span className="font-medium text-text">{app.approved_by}</span> on {formatDateTime(app.approved_at)}.
       </p>
       {app.decision_note && <p className="mt-2 border-l-2 border-ok-line pl-3 text-text-2">{app.decision_note}</p>}
     </section>

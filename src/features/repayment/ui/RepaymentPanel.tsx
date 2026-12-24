@@ -3,7 +3,8 @@
 import { Check, CircleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/src/lib/cn";
-import { nu, parseAmount as num } from "@/src/lib/format";
+import { keepAmounts, nu, parseAmount as num } from "@/src/lib/format";
+import { isProvisional } from "@/src/features/applications/work";
 import type { Application, Eligibility, Loan, Rating } from "@/src/features/applications/types/application";
 import type { Run } from "@/src/features/shared/hooks/useAction";
 import { useSetLoan } from "../hooks/useSetLoan";
@@ -16,7 +17,8 @@ import { RISK } from "../risk";
  */
 export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   const locked = app.status === "approved";
-  const [editing, setEditing] = useState(!app.loan);
+  const missingAtStart = app.checklist.some((c) => c.required && c.state === "missing");
+  const [editing, setEditing] = useState(!app.loan && !missingAtStart);
   const e = app.eligibility;
   const r = app.rating;
   const summarise = useSummariseRating(app.id);
@@ -24,30 +26,51 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   // The DeepSeek summary sends applicant details outside the bank, so it is never asked for on a page view:
   // only when the officer clicks the button (and only if the backend allows it at all).
 
+  const missing = app.checklist.filter((c) => c.required && c.state === "missing").length;
+  const waiting = missing > 0; // the rating needs the documents: until then, one line (the loan can still be entered)
+  const provisional = isProvisional(app);
+  const loanLine = app.loan
+    ? `${nu(app.loan.amount)} over ${+(app.loan.tenure_months / 12).toFixed(1)} years at ${app.loan.annual_rate}%`
+    : null;
+
   return (
-    <section className="card" aria-labelledby="elig-heading">
-      <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-        <div>
-          <h2 id="elig-heading" className="font-semibold">
-            Repayment ability
-          </h2>
-          <p className="text-sm text-text-2">
-            {app.product.rating === "business"
-              ? "Can the business repay this loan? Scored from its income and the verified documents."
-              : "Can the applicant repay this loan? Scored from the verified documents."}
-          </p>
+    <section id="repayment" className="scroll-mt-16 rounded-panel border border-line bg-panel" aria-labelledby="elig-heading">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-4 py-3">
+        <h2 id="elig-heading" className="text-title font-semibold text-ink">
+          Repayment ability
+        </h2>
+        <div className="flex flex-wrap items-center gap-3 text-data text-ink-2">
+          {waiting && !editing && (
+            <span>
+              Starts when the {missing === 1 ? "missing required document is" : `${missing} missing required documents are`}{" "}
+              uploaded{loanLine && <>. Loan: <span className="whitespace-nowrap text-ink">{loanLine}</span></>}
+            </span>
+          )}
+          {!waiting && !editing && loanLine && <span className="whitespace-nowrap">{loanLine}</span>}
+          {!editing && !locked && (app.loan || waiting) && (
+            <button onClick={() => setEditing(true)} className="btn-quiet h-7 shrink-0 whitespace-nowrap px-2.5 text-data">
+              {app.loan ? "Change loan" : "Enter loan details"}
+            </button>
+          )}
         </div>
-        {app.loan && !editing && !locked && (
-          <button onClick={() => setEditing(true)} className="btn-quiet px-3 py-1.5">
-            Change loan details
-          </button>
-        )}
       </div>
 
       {editing && !locked ? (
-        <LoanForm app={app} run={run} onDone={() => setEditing(false)} onCancel={app.loan ? () => setEditing(false) : undefined} />
+        <LoanForm app={app} run={run} onDone={() => setEditing(false)} onCancel={app.loan || waiting ? () => setEditing(false) : undefined} />
       ) : (
-        e && r && app.loan && <Result e={e} r={r} loan={app.loan} onRetry={() => run(() => writeSummary())} retrying={summarise.isPending} />
+        !waiting &&
+        e &&
+        r &&
+        app.loan && (
+          <Result
+            e={e}
+            r={r}
+            loan={app.loan}
+            provisional={provisional}
+            onRetry={() => run(() => writeSummary())}
+            retrying={summarise.isPending}
+          />
+        )
       )}
     </section>
   );
@@ -93,8 +116,8 @@ function LoanForm({
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 px-5 py-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+    <form onSubmit={submit} className="space-y-4 border-t border-line px-4 py-3">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Input
           label={overdraft ? "Overdraft limit" : "Loan amount"}
           unit="Nu."
@@ -121,7 +144,7 @@ function LoanForm({
           hint="EMIs the applicant already pays on other loans"
         />
         {business && (
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 xl:col-span-4">
             <Input
               label="Monthly net income of the business"
               unit="Nu./month"
@@ -137,20 +160,19 @@ function LoanForm({
           </div>
         )}
       </div>
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap items-center justify-end gap-3">
+        {!valid && (
+          <span className="text-xs text-text-3">
+            {business ? "Enter the amount, years, rate and income" : "Enter the amount, years and rate"}
+          </span>
+        )}
         {onCancel && (
           <button type="button" onClick={onCancel} className="btn-quiet">
             Cancel
           </button>
         )}
-        <button disabled={!valid || busy} className="btn-primary">
-          {busy
-            ? "Rating…"
-            : valid
-              ? "Rate repayment ability"
-              : business
-                ? "Fill in amount, years, rate and income"
-                : "Fill in amount, years and rate"}
+        <button disabled={!valid || busy} className="btn-quiet">
+          {busy ? "Calculating…" : "Calculate"}
         </button>
       </div>
     </form>
@@ -194,12 +216,15 @@ function Result({
   e,
   r,
   loan,
+  provisional,
   onRetry,
   retrying,
 }: {
   e: Eligibility;
   r: Rating;
   loan: Loan;
+  /** Some documents it uses aren't approved yet: grey, no risk label, said plainly. */
+  provisional: boolean;
   onRetry: () => void;
   retrying: boolean;
 }) {
@@ -216,121 +241,140 @@ function Result({
   const passed = e.rules.filter((x) => x.status === "pass").length;
 
   return (
-    <div className="space-y-5 px-5 py-4">
-      {/* Score */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <p className="flex items-baseline gap-1">
-          <span className="text-4xl font-semibold tracking-tight">{r.score}</span>
-          <span className="text-text-3">/ 100</span>
-          <span className="sr-only">, {risk.label}</span>
-        </p>
-        <span aria-hidden className={cn("rounded-full px-3 py-1 text-sm font-medium ring-1 ring-inset", risk.pill)}>
-          {risk.label}
-        </span>
+    <div className="space-y-4 border-t border-line px-4 py-3">
+      {/* Score and the three figures, one row */}
+      <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <p className={cn("flex items-baseline gap-1", provisional ? "text-ink-2" : "text-ink")}>
+              <span className="text-[32px] font-semibold leading-none tabular-nums">{r.score}</span>
+              <span className="text-ink-3">/ 100</span>
+            </p>
+            {provisional ? (
+              <span className="flex flex-wrap items-baseline gap-x-2 text-data">
+                <span className="font-medium text-ink-2">Provisional</span>
+                <span className="text-ink-3">Based on documents not yet checked</span>
+              </span>
+            ) : (
+              <span className={cn("rounded-ctl px-2 py-0.5 text-data font-medium ring-1 ring-inset", risk.pill)}>
+                {risk.label}
+              </span>
+            )}
+          </div>
+          <Meter score={r.score} bands={r.bands} bar={provisional ? "bg-line-strong" : risk.bar} />
+        </div>
+        <dl className="grid grid-cols-3 divide-x divide-line rounded-panel border border-line text-center">
+          <Figure
+            label={overdraft ? "Monthly interest" : "Monthly EMI"}
+            value={nu(e.emi)}
+            note={overdraft ? "on the full limit" : undefined}
+          />
+          <Figure
+            label={business ? "Of monthly income" : "Of net salary"}
+            value={e.debt_ratio == null ? "–" : `${Math.round(e.debt_ratio * 100)}%`}
+            note={`limit ${Math.round(limit * 100)}%`}
+            bad={!provisional && e.debt_ratio != null && e.debt_ratio > limit}
+          />
+          <Figure
+            label={overdraft ? "Largest limit" : "Most they can borrow"}
+            value={nu(e.max_loan_amount)}
+            note={overdraft ? "interest within the limit" : `over ${maxYears} years`}
+          />
+        </dl>
       </div>
-      <Meter score={r.score} bands={r.bands} bar={risk.bar} />
 
       {r.caps.length > 0 && (
-        <div className="flex gap-2 rounded-lg border border-bad-line bg-bad-soft px-3 py-2 text-sm text-bad">
-          <CircleAlert className="mt-0.5 h-4 w-4 shrink-0" />
-          <ul className="space-y-1">
-            {r.caps.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
-        </div>
+        <ul
+          className={cn(
+            "space-y-0.5 rounded-panel border px-3 py-2 text-data",
+            provisional ? "border-line bg-page text-ink-2" : "border-neg-line bg-neg-soft text-neg",
+          )}
+        >
+          {r.caps.map((c) => (
+            <li key={c}>{keepAmounts(c)}</li>
+          ))}
+        </ul>
       )}
 
       <AiSummary r={r} onRetry={onRetry} retrying={retrying} />
 
-      {/* How the score was worked out */}
-      <div>
-        <h3 className="mb-2 text-sm font-medium">How the score is made up</h3>
-        <ul className="divide-y divide-border rounded-xl border border-border">
-          {r.factors.map((f) => (
-            <li key={f.key} className="flex items-center gap-3 px-3 py-2.5 text-sm">
-              <div className="min-w-0 flex-1">
-                <p className="font-medium">{f.label}</p>
-                <p className="text-xs text-text-2">{f.message}</p>
-              </div>
-              <div className="w-24 shrink-0">
-                <p className="text-right text-sm font-medium">
-                  {f.points}
-                  <span className="text-text-3"> / {f.max_points}</span>
-                </p>
-                <div className="mt-1 h-1.5 rounded-full bg-subtle" aria-hidden>
-                  <div
-                    className={cn("h-1.5 rounded-full", f.points === f.max_points ? "bg-ok" : f.points === 0 ? "bg-bad" : "bg-warn")}
-                    style={{ width: `${(f.points / f.max_points) * 100}%` }}
-                  />
-                </div>
-              </div>
-            </li>
-          ))}
-        </ul>
-        {outOf !== 100 && (
-          <p className="mt-2 text-xs text-text-3">
-            {outOf} points in all, scaled to 100: this product asks for no bank statement, so income evidence is left
-            out.
-          </p>
-        )}
-      </div>
-
-      <dl className="grid grid-cols-3 divide-x divide-border rounded-xl border border-border text-center">
-        <Figure
-          label={overdraft ? "Monthly interest" : "Monthly EMI"}
-          value={nu(e.emi)}
-          note={overdraft ? "on the full limit" : undefined}
-        />
-        <Figure
-          label={business ? "Of monthly income" : "Of net salary"}
-          value={e.debt_ratio == null ? "–" : `${Math.round(e.debt_ratio * 100)}%`}
-          note={`limit ${Math.round(limit * 100)}%`}
-          bad={e.debt_ratio != null && e.debt_ratio > limit}
-        />
-        <Figure
-          label={overdraft ? "Largest limit" : "Most they can borrow"}
-          value={nu(e.max_loan_amount)}
-          note={overdraft ? "interest within the limit" : `over ${maxYears} years`}
-        />
-      </dl>
-
-      <details className="group rounded-xl border border-border">
-        <summary className="flex list-none items-center justify-between px-3 py-2.5 text-sm">
-          <span className="font-medium">Bank lending rules</span>
-          <span className={cn("text-xs", failed ? "text-bad" : "text-text-3")}>
-            {passed} passed{failed ? `, ${failed} failed` : ""}
-            {e.rules.length - passed - failed ? `, ${e.rules.length - passed - failed} to settle` : ""}
-          </span>
-        </summary>
-        <ul className="space-y-2.5 border-t border-border px-3 py-3">
-          {e.rules.map((x) => {
-            const m = {
-              pass: { Icon: Check, cls: "bg-ok text-white" },
-              fail: { Icon: X, cls: "bg-bad text-white" },
-              review: { Icon: CircleAlert, cls: "bg-warn text-white" },
-            }[x.status];
-            return (
-              <li key={x.rule} className="flex gap-3 text-sm">
-                <span aria-hidden className={cn("mt-0.5 grid h-5 w-5 shrink-0 place-items-center rounded-full", m.cls)}>
-                  <m.Icon className="h-3 w-3" strokeWidth={3} />
-                </span>
+      {/* Score breakdown and the bank's lending rules, side by side */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <div>
+          <h3 className="mb-1.5 text-data font-semibold text-ink">How the score is made up</h3>
+          <ul className="divide-y divide-line rounded-panel border border-line">
+            {r.factors.map((f) => (
+              <li key={f.key} className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-3 px-3 py-1.5 text-data">
                 <div className="min-w-0">
-                  <p className="font-medium">
-                    {x.label}
-                    <span className="sr-only">: {x.status}</span>
+                  <p className="font-medium text-ink">{f.label}</p>
+                  <p className="text-xs text-ink-2">{keepAmounts(f.message)}</p>
+                </div>
+                <div>
+                  <p className="text-right tabular-nums text-ink">
+                    {f.points}
+                    <span className="text-ink-3"> / {f.max_points}</span>
                   </p>
-                  <p className={cn("text-xs", x.status === "fail" ? "text-bad" : x.status === "review" ? "text-warn" : "text-text-2")}>
-                    {x.message}
-                  </p>
+                  <div className="mt-1 h-1 rounded-full bg-sunken" aria-hidden>
+                    <div
+                      className={cn(
+                        "h-1 rounded-full",
+                        provisional
+                          ? "bg-line-strong"
+                          : f.points === f.max_points
+                            ? "bg-pos"
+                            : f.points === 0
+                              ? "bg-neg"
+                              : "bg-caution",
+                      )}
+                      style={{ width: `${(f.points / f.max_points) * 100}%` }}
+                    />
+                  </div>
                 </div>
               </li>
-            );
-          })}
-        </ul>
-      </details>
+            ))}
+          </ul>
+          {outOf !== 100 && (
+            <p className="mt-1.5 text-xs text-ink-3">
+              {outOf} points in all, scaled to 100: this product asks for no bank statement, so income evidence is
+              left out.
+            </p>
+          )}
+        </div>
+        <div>
+          <h3 className="mb-1.5 flex items-baseline justify-between gap-2 text-data font-semibold text-ink">
+            Lending rules
+            <span className={cn("text-xs font-normal", failed ? "text-neg" : "text-ink-3")}>
+              {passed} passed{failed ? `, ${failed} failed` : ""}
+              {e.rules.length - passed - failed ? `, ${e.rules.length - passed - failed} to settle` : ""}
+            </span>
+          </h3>
+          <ul className="divide-y divide-line rounded-panel border border-line">
+            {e.rules.map((x) => {
+              const m = {
+                pass: { Icon: Check, cls: "text-pos", word: "Passed" },
+                fail: { Icon: X, cls: "text-neg", word: "Failed" },
+                review: { Icon: CircleAlert, cls: "text-caution", word: "To settle" },
+              }[x.status];
+              return (
+                <li key={x.rule} className="grid grid-cols-[1rem_minmax(0,1fr)] gap-2.5 px-3 py-1.5 text-data">
+                  <m.Icon aria-hidden className={cn("mt-0.5 h-4 w-4", m.cls)} strokeWidth={2.5} />
+                  <div className="min-w-0">
+                    <p className="font-medium text-ink">
+                      {x.label}
+                      <span className="sr-only">: {m.word}</span>
+                    </p>
+                    <p className={cn("text-xs", x.status === "fail" ? "text-neg" : x.status === "review" ? "text-caution" : "text-ink-2")}>
+                      {keepAmounts(x.message)}
+                    </p>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      </div>
 
-      <p className="text-xs text-text-3">
+      <p className="text-xs text-ink-3">
         Example scoring for the demo; each bank sets its own. The score is advice: the officer makes the final decision.
       </p>
     </div>
@@ -350,13 +394,7 @@ function Meter({ score, bands, bar }: { score: number; bands: Rating["bands"]; b
 }
 
 function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; retrying: boolean }) {
-  if (!r.ai_enabled) {
-    return (
-      <p className="text-xs text-text-3">
-        AI summary is off. It would send the applicant&apos;s details to DeepSeek, outside the bank.
-      </p>
-    );
-  }
+  if (!r.ai_enabled) return null; // switched off in the backend: nothing to show
   if (r.summary && !r.summary_stale) {
     return (
       <figure className="rounded-xl bg-subtle px-4 py-3">
@@ -393,9 +431,9 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
 
 function Figure({ label, value, note, bad }: { label: string; value: string; note?: string; bad?: boolean }) {
   return (
-    <div className="px-3 py-3">
+    <div className="px-2 py-2">
       <dt className="text-xs text-text-3">{label}</dt>
-      <dd className={cn("mt-0.5 text-lg font-semibold", bad && "text-bad")}>{value}</dd>
+      <dd className={cn("mt-0.5 whitespace-nowrap text-title font-semibold tabular-nums", bad && "text-bad")}>{value}</dd>
       {note && <dd className="text-xs text-text-3">{note}</dd>}
     </div>
   );

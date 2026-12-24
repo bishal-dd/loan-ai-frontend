@@ -1,24 +1,18 @@
 /** "105000" → "Nu. 1,05,000" (Bhutanese lakh grouping). Null for anything that isn't a whole number. */
 export function formatNu(value: string | null | undefined) {
   if (!value || !/^\d+$/.test(value)) return null;
-  return "Nu. " + Number(value).toLocaleString("en-IN");
+  return "Nu.\u00a0" + Number(value).toLocaleString("en-IN");
 }
 
 /** 1500000 → "Nu. 15,00,000"; null/undefined → "–" */
 export function nu(n: number | null | undefined) {
-  return n == null ? "–" : `Nu. ${Math.round(n).toLocaleString("en-IN")}`;
+  return n == null ? "–" : `Nu.\u00a0${Math.round(n).toLocaleString("en-IN")}`;
 }
 
 
 /** "25,00,000" / "Nu. 2500000" → 2500000 */
 export const parseAmount = (s: string) => Number(s.replace(/[^0-9.]/g, ""));
 
-/** "23 Dec, 10:14" */
-export function formatTime(iso: string | null | undefined) {
-  return iso
-    ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
-    : "";
-}
 
 /** "23 Dec 2026" */
 export function formatDate(iso: string | null | undefined) {
@@ -35,3 +29,6 @@ export function formatDateTime(iso: string | null | undefined) {
   const time = d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
   return `${formatDate(iso)}, ${time}`;
 }
+
+/** Keep "Nu. 41,946" on one line inside sentences that come from the backend (a non-breaking space after "Nu."). */
+export const keepAmounts = (text: string) => text.replace(/Nu\. (?=\d)/g, "Nu.\u00a0");

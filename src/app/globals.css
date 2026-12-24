@@ -130,32 +130,6 @@ body {
   @apply rounded-panel border border-border bg-surface;
 }
 
-/* The one animation: a scan line passes over a document while the model reads it. */
-@keyframes scan {
-  0% {
-    transform: translateY(-100%);
-  }
-  100% {
-    transform: translateY(400%);
-  }
-}
-.scanning::after {
-  content: "";
-  position: absolute;
-  inset-inline: 0;
-  top: 0;
-  height: 25%;
-  background: linear-gradient(to bottom, transparent, rgb(29 78 216 / 0.35), transparent);
-  animation: scan 1.6s ease-in-out infinite;
-}
-@media (prefers-reduced-motion: reduce) {
-  .scanning::after {
-    animation: none;
-    height: 100%;
-    background: rgb(29 78 216 / 0.12);
-  }
-}
-
 /* Ledger controls. One set, every state: hover, focus (the global outline), disabled, loading (aria-busy). */
 @utility l-btn {
   @apply inline-flex h-8 items-center justify-center gap-1.5 rounded-ctl border px-3 text-body font-medium whitespace-nowrap transition-colors duration-100 disabled:cursor-not-allowed aria-busy:cursor-progress;

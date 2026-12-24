@@ -19,6 +19,7 @@ import type {
   Check as CheckResult,
   ChecklistItem,
 } from "../types/application";
+import { openWarnings } from "../work";
 
 /** The applicant's own papers. A guarantor's, the land owner's and a bank statement's names are checked below. */
 const ABOUT_APPLICANT = new Set<DocType>([
@@ -70,11 +71,13 @@ const NEEDS: Record<string, { who: ChecklistItem["who"]; types: DocType[] }> = {
  */
 export function ChecksPanel({ app }: { app: Application }) {
   const [revealed, setRevealed] = useState(false);
+  // Only documents the system reads feed these comparisons; a missing officer-checked one (an NOC, a
+  // quotation) doesn't stop them, and its absence is listed in Documents and in "Every required document".
   const missing = app.checklist.filter(
-    (c) => c.required && c.state === "missing",
+    (c) => c.required && c.ai_reads && c.state === "missing",
   ).length;
   const problems = app.checks.filter((c) => c.severity === "error").length;
-  const collapsed = missing > 0 && problems === 0;
+  const collapsed = missing > 0 && problems === 0 && openWarnings(app).length === 0;
   const hideIds = (s: string) =>
     revealed ? s : s.replace(/\b\d{11}\b/g, (m) => mask(m));
 
@@ -131,16 +134,16 @@ export function ChecksPanel({ app }: { app: Application }) {
 
       {!collapsed && (
         <>
-          <table className="w-full table-fixed border-t border-line text-data">
+          <table className="w-full border-t border-line text-data max-sm:block sm:table-fixed">
             <caption className="sr-only">
               Facts from the applicant&apos;s documents
             </caption>
-            <colgroup>
+            <colgroup className="max-sm:hidden">
               <col className="w-[24%]" />
               <col className="w-[38%]" />
               <col />
             </colgroup>
-            <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line max-sm:block">
               {FACTS.map(({ field, check }) => (
                 <FactRow
                   key={field}
@@ -228,26 +231,38 @@ function FactRow({
   const show = (v: string) =>
     MASKED.has(field) && !revealed ? mask(v) : displayValue(field, v);
   const same = (s: string) => s.trim().toLowerCase();
+  // ID numbers, amounts and dates stay on one line; names and employers may wrap
+  const keepWhole = MASKED.has(field) || /salary|deductions|credits|balance|month|date|dob/.test(field);
   const agree = values.every((v) => same(v.value) === same(values[0].value));
 
   return (
-    <tr>
+    <tr className="max-sm:block max-sm:py-1.5">
       <th
         scope="row"
-        className="px-4 py-1.5 text-left align-top font-normal text-ink-2"
+        className="px-4 py-1.5 text-left align-top font-normal text-ink-2 max-sm:block max-sm:py-0"
       >
         {FIELD_LABELS[field] ?? field}
       </th>
-      <td className="px-2 py-1.5 align-top">
+      <td className="px-2 py-1.5 align-top max-sm:block max-sm:px-4 max-sm:py-0">
         {agree ? (
-          <span className="font-medium tabular-nums text-ink [overflow-wrap:anywhere]">
+          <span
+            className={cn(
+              "font-medium tabular-nums text-ink",
+              keepWhole ? "whitespace-nowrap" : "[overflow-wrap:anywhere]",
+            )}
+          >
             {show(values[0].value)}
           </span>
         ) : (
           <ul className="space-y-0.5">
             {values.map((v) => (
               <li key={v.doc.id} className="flex justify-between gap-2">
-                <span className="font-medium tabular-nums text-neg [overflow-wrap:anywhere]">
+                <span
+                  className={cn(
+                    "font-medium tabular-nums text-neg",
+                    keepWhole ? "whitespace-nowrap" : "[overflow-wrap:anywhere]",
+                  )}
+                >
                   {show(v.value)}
                 </span>
                 <span className="shrink-0 text-xs text-ink-3">
@@ -258,7 +273,7 @@ function FactRow({
           </ul>
         )}
       </td>
-      <td className="px-4 py-1.5 align-top">
+      <td className="px-4 py-1.5 align-top max-sm:block max-sm:py-0">
         {!agree ? (
           <span className="flex items-start gap-1.5 text-neg">
             <X
@@ -322,6 +337,8 @@ function CheckRow({
   hideIds: (s: string) => string;
 }) {
   const blocked = !ran && cantRun.length > 0;
+  const settled = found.filter((c) => c.settled_by);
+  found = found.filter((c) => !c.settled_by);
   const worst = found.some((c) => c.severity === "error")
     ? "bad"
     : found.length || blocked
@@ -337,13 +354,15 @@ function CheckRow({
         ? found.map((c) => keepAmounts(hideIds(c.message))).join(". ")
         : blocked
           ? `Can't compare: ${cantRun.join(", ")}`
-          : ran
-            ? countOnly
-              ? "Complete"
-              : "Agrees"
-            : "Doesn't apply";
+          : settled.length
+            ? `Settled: ${settled.map((c) => c.settled_by).join(", ")}`
+            : ran
+              ? countOnly
+                ? "Complete"
+                : "Agrees"
+              : "Doesn't apply";
   return (
-    <li className="grid grid-cols-[1rem_minmax(0,2fr)_minmax(0,3fr)] items-start gap-x-2.5 px-4 py-1.5 text-data">
+    <li className="grid grid-cols-[1rem_minmax(0,1fr)] items-start gap-x-2.5 px-4 py-1.5 text-data sm:grid-cols-[1rem_minmax(0,2fr)_minmax(0,3fr)]">
       <mark.Icon
         aria-hidden
         className={cn("mt-0.5 h-4 w-4", mark.cls)}
@@ -352,6 +371,7 @@ function CheckRow({
       <span className="text-ink">{label}</span>
       <span
         className={cn(
+          "max-sm:col-start-2",
           worst === "bad"
             ? "text-neg"
             : worst === "warn"

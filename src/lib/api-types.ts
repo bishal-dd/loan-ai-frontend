@@ -516,6 +516,8 @@ export interface components {
             severity: components["schemas"]["Severity"];
             /** Document Ids */
             document_ids: string[];
+            /** Settled By */
+            settled_by?: string | null;
         };
         /** ChecklistItemOut */
         ChecklistItemOut: {
@@ -695,6 +697,12 @@ export interface components {
              * @description Business: the product asks for a bank statement
              */
             statement_expected: boolean;
+            /**
+             * Documents Disagree
+             * @description A red mismatch between documents is open
+             * @default false
+             */
+            documents_disagree: boolean;
         };
         /** EligibilityRuleOut */
         EligibilityRuleOut: {

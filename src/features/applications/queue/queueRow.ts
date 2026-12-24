@@ -2,6 +2,7 @@
 import type { Tone } from "@/src/components/ledger";
 import { IN_PROGRESS } from "@/src/features/documents/types/document";
 import { nextStep } from "../progress";
+import { openWarnings } from "../work";
 import type { Application } from "../types/application";
 
 export type Attention = { total: number; parts: string[] };
@@ -16,14 +17,16 @@ export function attention(a: Application): Attention {
   const flags = active.reduce((n, d) => n + d.open_flags, 0);
   const unreadable = active.filter((d) => d.status === "failed").length;
   const mismatches = a.checks.filter((c) => c.severity === "error").length;
+  const warnings = openWarnings(a).length;
   const missing = a.checklist.filter((c) => c.required && c.state === "missing").length;
   const parts = [
     flags && `${flags} open flag${flags === 1 ? "" : "s"}`,
     unreadable && `${unreadable} unreadable`,
     mismatches && `${mismatches} mismatch${mismatches === 1 ? "" : "es"}`,
+    warnings && `${warnings} warning${warnings === 1 ? "" : "s"} to settle`,
     missing && `${missing} missing document${missing === 1 ? "" : "s"}`,
   ].filter(Boolean) as string[];
-  return { total: flags + unreadable + mismatches + missing, parts };
+  return { total: flags + unreadable + mismatches + warnings + missing, parts };
 }
 
 /** Waiting for the model to finish reading: nothing for the officer to do yet. */

@@ -32,3 +32,9 @@ export function formatDateTime(iso: string | null | undefined) {
 
 /** Keep "Nu. 41,946" on one line inside sentences that come from the backend (a non-breaking space after "Nu."). */
 export const keepAmounts = (text: string) => text.replace(/Nu\. (?=\d)/g, "Nu.\u00a0");
+
+/** Mask 11-digit CID numbers inside a sentence from the backend: "(CID 10404001127)" → "(CID •••••••1127)". */
+export const maskIds = (text: string) => text.replace(/\b\d{11}\b/g, (m) => "•".repeat(7) + m.slice(-4));
+
+/** A backend sentence made safe to show: CIDs masked, amounts kept on one line. */
+export const tidy = (text: string) => keepAmounts(maskIds(text));

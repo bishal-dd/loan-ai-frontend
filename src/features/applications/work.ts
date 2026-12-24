@@ -26,6 +26,19 @@ const n = (count: number, one: string, many: string) => `${count} ${count === 1 
 
 export const activeDocs = (app: Application) => app.documents.filter((d) => d.status !== "rejected");
 
+/** Yellow cross-document findings not settled yet (e.g. land in someone else's name without an NOC). */
+export const openWarnings = (app: Application) =>
+  app.checks.filter((c) => c.severity === "warning" && c.rule !== "missing_document" && !c.settled_by);
+
+const WARNING_WORDS: Record<string, string> = {
+  lagthram_owner: "land not in the applicant's name",
+  statement_holder: "bank statement in another name",
+  licence_owner: "licence name differs slightly",
+  employer_mismatch: "employer differs slightly",
+  salary_mismatch: "salary differs slightly",
+  name_mismatch: "name written differently",
+};
+
 /** A score is provisional until every document it could use has been checked and approved by an officer. */
 export const isProvisional = (app: Application) => activeDocs(app).some((d) => d.status !== "approved");
 
@@ -38,6 +51,7 @@ export function workItems(app: Application): WorkItem[] {
   const reading = active.filter((d) => IN_PROGRESS.has(d.status));
   const missing = app.checklist.filter((c) => c.required && c.state === "missing");
   const mismatches = app.checks.filter((c) => c.severity === "error");
+  const warnings = openWarnings(app);
   const rulesFailed = (app.eligibility?.rules ?? []).filter((r) => r.status === "fail");
   const scored = app.product.rating !== "none";
   const doc = (d: DocumentSummary): Target => ({ kind: "document", id: d.id });
@@ -54,6 +68,16 @@ export function workItems(app: Application): WorkItem[] {
       key: "mismatches",
       text: n(mismatches.length, "mismatch", "mismatches"),
       action: "Review the mismatches",
+      target: { kind: "section", id: "checks" },
+      blocks: false,
+    },
+    warnings.length > 0 && {
+      key: "warnings",
+      text:
+        warnings.length === 1
+          ? (WARNING_WORDS[warnings[0].rule] ?? "1 warning to settle")
+          : `${warnings.length} warnings to settle`,
+      action: "Review the warnings",
       target: { kind: "section", id: "checks" },
       blocks: false,
     },

@@ -3,7 +3,7 @@
 import { Check, CircleAlert, X } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/src/lib/cn";
-import { keepAmounts, nu, parseAmount as num } from "@/src/lib/format";
+import { nu, parseAmount as num, tidy } from "@/src/lib/format";
 import { isProvisional } from "@/src/features/applications/work";
 import type { Application, Eligibility, Loan, Rating } from "@/src/features/applications/types/application";
 import type { Run } from "@/src/features/shared/hooks/useAction";
@@ -20,7 +20,7 @@ const RISK_TONE: Record<Rating["risk"], Tone> = { low: "pos", medium: "caution",
  */
 export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   const locked = app.status === "approved";
-  const missingAtStart = app.checklist.some((c) => c.required && c.state === "missing");
+  const missingAtStart = app.checklist.some((c) => c.required && c.ai_reads && c.state === "missing");
   const [editing, setEditing] = useState(!app.loan && !missingAtStart);
   const e = app.eligibility;
   const r = app.rating;
@@ -29,7 +29,8 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   // The DeepSeek summary sends applicant details outside the bank, so it is never asked for on a page view:
   // only when the officer clicks the button (and only if the backend allows it at all).
 
-  const missing = app.checklist.filter((c) => c.required && c.state === "missing").length;
+  // The rating reads the documents the system reads; a missing officer-checked document doesn't hold it back
+  const missing = app.checklist.filter((c) => c.required && c.ai_reads && c.state === "missing").length;
   const waiting = missing > 0; // the rating needs the documents: until then, one line (the loan can still be entered)
   const provisional = isProvisional(app);
   const loanLine = app.loan
@@ -292,7 +293,7 @@ function Result({
           )}
         >
           {r.caps.map((c) => (
-            <li key={c}>{keepAmounts(c)}</li>
+            <li key={c}>{tidy(c)}</li>
           ))}
         </ul>
       )}
@@ -308,7 +309,7 @@ function Result({
               <li key={f.key} className="grid grid-cols-[minmax(0,1fr)_5.5rem] items-center gap-3 px-3 py-1.5 text-data">
                 <div className="min-w-0">
                   <p className="font-medium text-ink">{f.label}</p>
-                  <p className="text-xs text-ink-2">{keepAmounts(f.message)}</p>
+                  <p className="text-xs text-ink-2">{tidy(f.message)}</p>
                 </div>
                 <div>
                   <p className="text-right tabular-nums text-ink">
@@ -365,7 +366,7 @@ function Result({
                       <span className="sr-only">: {m.word}</span>
                     </p>
                     <p className={cn("text-xs", x.status === "fail" ? "text-neg" : x.status === "review" ? "text-caution" : "text-ink-2")}>
-                      {keepAmounts(x.message)}
+                      {tidy(x.message)}
                     </p>
                   </div>
                 </li>

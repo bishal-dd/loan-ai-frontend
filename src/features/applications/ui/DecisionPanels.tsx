@@ -7,13 +7,13 @@ import { Button, Modal } from "@/src/components/ledger";
 import { routes } from "@/src/config/routes";
 import { ApiError } from "@/src/lib/api-client";
 import { cn } from "@/src/lib/cn";
-import { formatDateTime, keepAmounts } from "@/src/lib/format";
+import { formatDateTime, tidy } from "@/src/lib/format";
 import { RISK } from "@/src/features/repayment/risk";
 import type { Run } from "@/src/features/shared/hooks/useAction";
 import { downloadExport } from "../api/applications";
 import { useApproveApplication } from "../hooks/useApproveApplication";
 import type { Application } from "../types/application";
-import { goTo, isProvisional, workItems } from "../work";
+import { goTo, isProvisional, openWarnings, workItems } from "../work";
 
 /**
  * The officer's sign-off, kept in view beside the application. It lists what still stands in the way (the same
@@ -38,6 +38,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
   // What the officer is asked to accept when approving with problems open (shown in the dialog).
   const reasons = [
     ...errors.map((c) => c.message),
+    ...openWarnings(app).map((c) => c.message),
     ...failed.map((r) => `Fails a lending rule: ${r.message}`),
     ...problems.filter((p) => p.key === "missing" || p.key === "risk").map((p) => p.text.replace(/^./, (c) => c.toUpperCase())),
   ];
@@ -139,7 +140,7 @@ export function ApprovePanel({ app, run }: { app: Application; run: Run }) {
         <p>The application is approved, and these stay recorded as open, with your reason:</p>
         <ul className="list-disc space-y-0.5 rounded-panel border border-neg-line bg-neg-soft py-2 pr-3 pl-7 text-neg">
           {reasons.map((m, i) => (
-            <li key={i}>{keepAmounts(m)}</li>
+            <li key={i}>{tidy(m)}</li>
           ))}
         </ul>
         <label className="block space-y-1">

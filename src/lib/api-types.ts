@@ -454,6 +454,8 @@ export interface components {
             approved_at: string | null;
             /** Decision Note */
             decision_note: string | null;
+            /** @description Set when an approved application had open items at approval (from the audit log) */
+            approved_with_exceptions?: components["schemas"]["ApprovalExceptions"] | null;
             product: components["schemas"]["ProductOut"];
             /**
              * Checklist
@@ -496,6 +498,22 @@ export interface components {
              * @description Change the loan product (open applications only)
              */
             product_key?: string | null;
+        };
+        /**
+         * ApprovalExceptions
+         * @description What was still open when the officer approved anyway, and why, as recorded at that moment.
+         */
+        ApprovalExceptions: {
+            /**
+             * Items
+             * @description Missing documents, open warnings or mismatches, failed rules, high risk
+             */
+            items: string[];
+            /**
+             * Reason
+             * @description The officer's written reason (override_reason)
+             */
+            reason: string | null;
         };
         /** AuditOut */
         AuditOut: {

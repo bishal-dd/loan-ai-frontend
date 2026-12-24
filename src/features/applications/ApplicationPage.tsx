@@ -191,7 +191,7 @@ function BackLink() {
   );
 }
 
-function PageSkeleton() {
+export function PageSkeleton() {
   return (
     <div role="status" aria-label="Loading the application" className="space-y-4 px-4 py-4">
       <div className="h-4 w-24 rounded-ctl bg-sunken" />

@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download } from "lucide-react";
+import { Check, CircleAlert, Download } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Modal } from "@/src/components/ledger";
@@ -295,17 +295,54 @@ function RatingLine({ app }: { app: Application }) {
   );
 }
 
+/** "No CID card in this application yet" (as recorded at approval) → "No CID card" */
+const exceptionText = (s: string) => tidy(s.replace(/ in this application yet$/, ""));
+
+/**
+ * Approved. Green when nothing was open; amber "Approved with exceptions" when the officer approved with
+ * something missing or unsettled, listing what was open at that moment and the officer's reason.
+ */
 export function ApprovedPanel({ app }: { app: Application }) {
+  const ex = app.approved_with_exceptions;
   return (
-    <section className="rounded-panel border border-pos-line bg-pos-soft px-4 py-3 text-data">
-      <h2 className="flex items-center gap-2 font-semibold text-ok">
-        <Check className="h-4 w-4" />
-        Application approved
+    <section
+      aria-labelledby="approved-heading"
+      className={cn(
+        "rounded-panel border px-4 py-3 text-data",
+        ex ? "border-caution-line bg-caution-soft" : "border-pos-line bg-pos-soft",
+      )}
+    >
+      <h2 id="approved-heading" className={cn("flex items-center gap-2 font-semibold", ex ? "text-caution" : "text-pos")}>
+        {ex ? <CircleAlert aria-hidden className="h-4 w-4" /> : <Check aria-hidden className="h-4 w-4" />}
+        {ex ? "Approved with exceptions" : "Application approved"}
       </h2>
-      <p className="mt-1 text-text-2">
-        Signed off by <span className="font-medium text-text">{app.approved_by}</span> on {formatDateTime(app.approved_at)}.
+      <p className="mt-1 text-ink-2">
+        Signed off by <span className="font-medium text-ink">{app.approved_by}</span> on {formatDateTime(app.approved_at)}.
       </p>
-      {app.decision_note && <p className="mt-2 border-l-2 border-ok-line pl-3 text-text-2">{app.decision_note}</p>}
+      {ex && (
+        <div className="mt-2 space-y-2">
+          <div>
+            <p className="text-xs text-ink-3">Open when approved</p>
+            <ul className="mt-0.5 list-disc space-y-0.5 pl-5 text-ink">
+              {ex.items.map((i) => (
+                <li key={i}>{exceptionText(i)}</li>
+              ))}
+            </ul>
+          </div>
+          {ex.reason && (
+            <div>
+              <p className="text-xs text-ink-3">Officer&apos;s reason</p>
+              <p className="text-ink [overflow-wrap:anywhere]">{ex.reason}</p>
+            </div>
+          )}
+        </div>
+      )}
+      {app.decision_note && (
+        <div className="mt-2">
+          {ex && <p className="text-xs text-ink-3">Note for the loan file</p>}
+          <p className={cn("text-ink-2", !ex && "border-l-2 border-pos-line pl-3")}>{app.decision_note}</p>
+        </div>
+      )}
     </section>
   );
 }

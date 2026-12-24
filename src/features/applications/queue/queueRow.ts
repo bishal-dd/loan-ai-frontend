@@ -42,6 +42,10 @@ export function status(a: Application): { label: string; tone: Tone; detail: str
   const step = nextStep(a);
   const active = a.documents.filter((d) => d.status !== "rejected");
   const toCheck = active.some((d) => d.status === "needs_review" || d.status === "ready");
+  if (a.status === "approved" && a.approved_with_exceptions) {
+    const n = a.approved_with_exceptions.items.length;
+    return { label: "Approved with exceptions", tone: "caution", detail: `${n} item${n === 1 ? "" : "s"} open when approved` };
+  }
   if (a.status === "approved") return { label: "Approved", tone: "pos", detail: step.label };
   if (a.status === "rejected") return { label: "Rejected", tone: "neutral", detail: step.label };
   if (a.status === "returned") return { label: "Returned", tone: "neutral", detail: a.decision_note ?? step.label };

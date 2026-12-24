@@ -466,7 +466,7 @@ function ReadingState() {
   );
 }
 
-function WorkspaceSkeleton() {
+export function WorkspaceSkeleton() {
   return (
     <div role="status" className="flex flex-col bg-page lg:h-workspace">
       <div className="flex h-12 shrink-0 items-center border-b border-line bg-panel px-4 text-body text-ink-2">

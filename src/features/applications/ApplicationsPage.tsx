@@ -543,6 +543,19 @@ function Empty({
   );
 }
 
+/** The queue while the server is still fetching it: heading, filters bar and placeholder rows. */
+export function QueueSkeleton() {
+  return (
+    <div className="space-y-3">
+      <h1 className="text-heading font-semibold text-ink">Applications</h1>
+      <section aria-label="Application queue" className="rounded-panel border border-line bg-panel">
+        <div className="h-12 border-b border-line" />
+        <LoadingRows />
+      </section>
+    </div>
+  );
+}
+
 function LoadingRows() {
   return (
     <div

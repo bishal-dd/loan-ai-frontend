@@ -734,6 +734,8 @@ export interface components {
             corrected: boolean;
             /** Corrected By */
             corrected_by: string | null;
+            /** Calculation */
+            calculation?: string | null;
         };
         /** FlagOut */
         FlagOut: {

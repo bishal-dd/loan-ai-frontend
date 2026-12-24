@@ -18,11 +18,13 @@ export function DecisionBar({
   applicant,
   editable,
   appLocked,
-  openErrors,
+  attention,
   unsaved,
-  edited,
+  edits,
+  warnings,
   missing,
   next,
+  onJump,
   onApprove,
   onReject,
   onReopen,
@@ -33,11 +35,17 @@ export function DecisionBar({
   applicant: string;
   editable: boolean;
   appLocked: boolean;
-  openErrors: number;
+  /** Fields (or document checks) that must be dealt with before approving: red flags and unsaved edits. */
+  attention: number;
   unsaved: number;
-  edited: number;
+  /** Each edited value, as "old → new". */
+  edits: { label: string; from: string; to: string }[];
+  /** Open yellow flags: they don't block approval, but the officer should see them before signing. */
+  warnings: string[];
   missing: number;
   next: { href: string; label: string } | null;
+  /** Move to the next field that needs attention. */
+  onJump: () => void;
   onApprove: (note?: string) => Promise<boolean>;
   onReject: (note: string) => Promise<boolean>;
   onReopen: () => Promise<boolean>;
@@ -103,20 +111,23 @@ export function DecisionBar({
   if (!editable) return null;
 
   const blocker =
-    unsaved > 0
-      ? `Save or discard ${unsaved === 1 ? "your unsaved edit" : `${unsaved} unsaved edits`} first.`
-      : openErrors > 0
-        ? `Fix ${openErrors === 1 ? "the value marked in red" : `the ${openErrors} values marked in red`}, or mark ${openErrors === 1 ? "it" : "them"} as checked, before approving.`
-        : null;
+    attention > 0
+      ? `${attention} ${attention === 1 ? "item needs" : "items need"} attention before approving${unsaved > 0 ? ", including unsaved edits" : ""}.`
+      : null;
 
   return (
     <>
       <Bar>
         <p
           id="approve-blocker"
-          className={cn("min-w-0 text-data", blocker ? "w-full text-caution" : "flex-1 text-ink-2")}
+          className={cn("flex min-w-0 items-center gap-2 text-data", blocker ? "w-full text-caution" : "flex-1 text-ink-2")}
         >
-          {blocker ?? "Not approved yet."}
+          <span>{blocker ?? "Not approved yet."}</span>
+          {blocker && (
+            <Button variant="ghost" onClick={onJump} className="h-7 px-2 text-data text-accent underline underline-offset-2">
+              Go to next
+            </Button>
+          )}
         </p>
         <div className="ml-auto flex gap-2">
           <Button variant="danger-quiet" onClick={() => setDialog("reject")} disabled={unsaved > 0}>
@@ -153,13 +164,37 @@ export function DecisionBar({
           <span className="font-medium text-ink">{applicant}</span>&apos;s application, recorded under your name with
           today&apos;s date and time.
         </p>
+        {edits.length > 0 && (
+          <div>
+            <p className="font-medium text-ink">
+              {edits.length === 1 ? "1 edited value" : `${edits.length} edited values`} (the extracted ones stay in the
+              history):
+            </p>
+            <ul className="mt-1 space-y-0.5">
+              {edits.map((e) => (
+                <li key={e.label} className="text-data">
+                  {e.label}: <span className="text-ink-3">{e.from || "empty"}</span> →{" "}
+                  <span className="font-medium text-ink">{e.to || "empty"}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {warnings.length > 0 && (
+          <div>
+            <p className="font-medium text-caution">
+              {warnings.length === 1 ? "1 open warning" : `${warnings.length} open warnings`} (yellow, not blocking):
+            </p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5">
+              {warnings.map((w) => (
+                <li key={w} className="text-data">
+                  {w}
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         <ul className="list-disc space-y-1 pl-5">
-          {edited > 0 && (
-            <li>
-              {edited} {edited === 1 ? "value was" : "values were"} edited by a reviewer; the extracted{" "}
-              {edited === 1 ? "value is" : "values are"} kept in the history.
-            </li>
-          )}
           {missing > 0 && (
             <li>
               {missing} {missing === 1 ? "detail is" : "details are"} missing and will stay empty.

@@ -28,7 +28,7 @@ export function Badge({ tone = "neutral", children, className }: { tone?: Tone; 
 /** A key on the keyboard, for shortcut hints. */
 export function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-ctl border border-line-strong bg-panel px-1 font-sans text-[11px] font-medium text-ink-2">
+    <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded-ctl border border-line-strong bg-panel px-1 font-sans text-xs font-medium text-ink-2">
       {children}
     </kbd>
   );

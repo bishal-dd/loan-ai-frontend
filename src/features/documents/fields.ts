@@ -56,6 +56,17 @@ export function sectionsFor(docType: DocType, fields: Field[]): Section[] {
   return out;
 }
 
+/** Required fields, mirrored from REQUIRED in the backend's app/pipeline/validate.py. */
+const REQUIRED: Partial<Record<DocType, string[]>> = {
+  cid_card: ["cid_no", "full_name", "dob"],
+  payslip: ["full_name", "cid_no", "gross_salary", "net_salary", "month"],
+  salary_certificate: ["full_name", "cid_no", "gross_salary", "net_salary"],
+  trade_licence: ["licence_no", "full_name", "expiry_date"],
+  lagthram: ["thram_no", "full_name", "plot_no"],
+  bank_statement: ["full_name", "account_no", "period_from", "period_to", "total_credits"],
+};
+export const isRequired = (docType: DocType, name: string) => REQUIRED[docType]?.includes(name) ?? false;
+
 export const fieldLabel = (docType: DocType, name: string) =>
   LABEL_BY_TYPE[docType]?.[name] ?? FIELD_LABELS[name] ?? name.replaceAll("_", " ");
 
@@ -83,6 +94,15 @@ export function displayValue(name: string, value: string | null | undefined): st
   return value;
 }
 
+/** What to say when the backend can't understand what was typed (a 422): what to enter instead. */
+export function invalidInputMessage(name: string, label: string): string {
+  if (isAmount(name)) return "Enter a number, e.g. 56000";
+  if (DATE_FIELDS.has(name)) return "Enter a date, e.g. 09/07/1991";
+  if (name === "month") return "Enter a month, e.g. Nov 2026";
+  if (name === "cid_no") return "Enter the 11-digit CID number";
+  return `Enter the ${label.toLowerCase()} as it appears on the document`;
+}
+
 /** What to type when editing; the backend understands these and more (it normalises what it gets). */
 export function inputHint(name: string): string | null {
   if (isAmount(name)) return "Whole ngultrum, e.g. 56000 or 56,000";
@@ -95,17 +115,21 @@ export function inputHint(name: string): string | null {
 /**
  * A field's state, from data the backend returns. Nothing here says "confirmed": only a whole document is
  * approved, and only once the backend has saved it.
- *  - missing:  no value
- *  - checking: an open backend flag on this field (a validation rule failed: see app/pipeline/validate.py)
- *  - edited:   a reviewer changed the value (backend `corrected`)
- *  - extracted: read by the model, not yet approved
+ *  - missing:    no value
+ *  - calculated: not read straight from the model's answer but calculated or replaced from the page text
+ *                (backend `calculation` says why); the backend also raises a red flag until someone checks it
+ *  - checking:   an open backend flag on this field (a validation rule failed: see app/pipeline/validate.py)
+ *  - edited:     a reviewer changed the value (backend `corrected`)
+ *  - extracted:  read by the model, not yet approved
  */
-export type FieldState = "missing" | "checking" | "edited" | "extracted";
+export type FieldState = "missing" | "calculated" | "checking" | "edited" | "extracted";
 
 export function fieldState(field: Field, openFlags: Flag[]): FieldState {
   if (!field.final_value) return "missing";
+  if (field.calculation && !field.corrected) return "calculated";
+  if (openFlags.some((f) => f.severity === "error")) return "checking";
+  if (field.corrected) return "edited"; // a yellow note (e.g. the payslip's age) doesn't hide an edit
   if (openFlags.length) return "checking";
-  if (field.corrected) return "edited";
   return "extracted";
 }
 

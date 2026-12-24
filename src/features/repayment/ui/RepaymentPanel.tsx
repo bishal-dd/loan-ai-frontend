@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, CircleAlert, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { cn } from "@/src/lib/cn";
 import { nu, parseAmount as num } from "@/src/lib/format";
 import type { Application, Eligibility, Loan, Rating } from "@/src/features/applications/types/application";
@@ -21,16 +21,8 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   const r = app.rating;
   const summarise = useSummariseRating(app.id);
   const { mutateAsync: writeSummary } = summarise;
-
-  // Ask DeepSeek for a summary whenever there is none for the current data (new loan, corrected value...).
-  // A failure is saved by the backend, so this doesn't retry in a loop; the officer can press "Try again".
-  const asked = useRef<string | null>(null);
-  const want = r?.ai_enabled && r.summary_stale ? `${app.id}:${r.score}:${JSON.stringify(app.loan)}:${app.documents.map((d) => d.status).join()}` : null;
-  useEffect(() => {
-    if (!want || asked.current === want) return;
-    asked.current = want;
-    run(() => writeSummary());
-  }, [want, run, writeSummary]);
+  // The DeepSeek summary sends applicant details outside the bank, so it is never asked for on a page view:
+  // only when the officer clicks the button (and only if the backend allows it at all).
 
   return (
     <section className="card" aria-labelledby="elig-heading">
@@ -359,9 +351,13 @@ function Meter({ score, bands, bar }: { score: number; bands: Rating["bands"]; b
 
 function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; retrying: boolean }) {
   if (!r.ai_enabled) {
-    return <p className="text-xs text-text-3">AI summary is switched off (no DeepSeek key set up).</p>;
+    return (
+      <p className="text-xs text-text-3">
+        AI summary is off. It would send the applicant&apos;s details to DeepSeek, outside the bank.
+      </p>
+    );
   }
-  if (r.summary) {
+  if (r.summary && !r.summary_stale) {
     return (
       <figure className="rounded-xl bg-subtle px-4 py-3">
         <blockquote className="text-sm leading-relaxed text-text">{r.summary}</blockquote>
@@ -382,9 +378,16 @@ function AiSummary({ r, onRetry, retrying }: { r: Rating; onRetry: () => void; r
     );
   }
   return (
-    <p className="rounded-xl bg-subtle px-4 py-3 text-sm text-text-3" role="status">
-      DeepSeek is writing a summary…
-    </p>
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-4 py-3 text-sm">
+      <p className="text-text-2">
+        {retrying
+          ? "DeepSeek is writing a summary…"
+          : "DeepSeek can explain this score in words. This sends the applicant's details to DeepSeek, outside the bank."}
+      </p>
+      <button onClick={onRetry} disabled={retrying} className="btn-quiet px-3 py-1.5">
+        Explain with DeepSeek
+      </button>
+    </div>
   );
 }
 

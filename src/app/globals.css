@@ -197,7 +197,7 @@ body {
   }
 }
 
-/* The review workspace fills the window under the 65 px app header (64 px + its 1 px border). */
+/* The review workspace fills the window under the 49 px app header (48 px + its 1 px border). */
 @utility h-workspace {
-  height: calc(100dvh - 4rem - 1px);
+  height: calc(100dvh - 3rem - 1px);
 }

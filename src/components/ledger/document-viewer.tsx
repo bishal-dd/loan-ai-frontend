@@ -1,7 +1,7 @@
 "use client";
 
 import { Minus, Plus, RotateCw } from "lucide-react";
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { cn } from "@/src/lib/cn";
 import { Button, IconButton } from "./button";
 
@@ -12,6 +12,19 @@ const MIN = 0.1;
 const MAX = 6;
 const PAD = 24; // space around the page, px
 const STEP = 1.25;
+
+// The officer's Fit page / Fit width choice is remembered in this browser (a display preference, no customer data).
+const FIT_KEY = "ledger.viewer.fit";
+const fitListeners = new Set<() => void>();
+const readFit = (): "page" | "width" => (localStorage.getItem(FIT_KEY) === "page" ? "page" : "width");
+const saveFit = (fit: "page" | "width") => {
+  localStorage.setItem(FIT_KEY, fit);
+  fitListeners.forEach((fn) => fn());
+};
+const subscribeFit = (fn: () => void) => {
+  fitListeners.add(fn);
+  return () => fitListeners.delete(fn);
+};
 
 /**
  * The original document. It scrolls on its own (wheel, trackpad, scrollbars, drag with the mouse).
@@ -34,7 +47,17 @@ export function DocumentViewer({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [rotate, setRotate] = useState(0);
-  const [fit, setFit] = useState<Fit>("page");
+  const savedFit = useSyncExternalStore(subscribeFit, readFit, () => "width" as const);
+  const [zoomed, setZoomed] = useState(false); // true once the officer zooms freely; a Fit button clears it
+  const fit: Fit = zoomed ? "free" : savedFit;
+  const setFit = (f: Fit) => {
+    if (f === "free") {
+      setZoomed(true);
+      return;
+    }
+    setZoomed(false);
+    saveFit(f);
+  };
   const [freeScale, setFreeScale] = useState(1);
   const [area, setArea] = useState({ w: 0, h: 0 });
   const anchor = useRef<Anchor | null>(null);

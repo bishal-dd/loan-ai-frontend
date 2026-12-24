@@ -2,19 +2,14 @@ import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { routes } from "@/src/config/routes";
 
-/** App mark and name, linking home. The long name shortens on phones. */
+/** App mark and name, linking home. */
 export function Logo() {
   return (
-    <Link href={routes.home} className="flex min-w-0 items-center gap-3 rounded-lg">
-      <span className="grid h-9 w-9 place-items-center rounded-lg bg-brand text-white">
-        <ShieldCheck className="h-5 w-5" />
+    <Link href={routes.home} className="flex min-w-0 items-center gap-2 rounded-ctl">
+      <span className="grid h-7 w-7 place-items-center rounded-ctl bg-accent text-white">
+        <ShieldCheck aria-hidden className="h-4 w-4" />
       </span>
-      <span className="leading-tight">
-        <span className="block whitespace-nowrap text-[15px] font-semibold tracking-tight">
-          Loan <span className="hidden sm:inline">document </span>review
-        </span>
-        <span className="hidden text-xs text-text-3 sm:block">AI reads the documents. You make the decision.</span>
-      </span>
+      <span className="whitespace-nowrap text-body font-semibold text-ink">Loan document review</span>
     </Link>
   );
 }

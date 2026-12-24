@@ -2,7 +2,8 @@
 
 import { ChevronLeft, ChevronRight, Keyboard, type LucideIcon } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useRef, useState } from "react";
 import { Alert } from "@/src/components/ui";
 import { Badge, Button, Kbd, Modal, type Tone } from "@/src/components/ledger";
 import { DocumentViewer } from "@/src/components/ledger/document-viewer";
@@ -13,12 +14,14 @@ import { useApplication } from "@/src/features/applications/hooks/useApplication
 import { useAction } from "@/src/features/shared/hooks/useAction";
 import { useLeaveGuard } from "@/src/features/shared/hooks/useLeaveGuard";
 import { documentImageUrl } from "./api/documents";
-import { fieldLabel } from "./fields";
+import { displayValue, fieldLabel, invalidInputMessage, mask, MASKED } from "./fields";
 import { useDocument } from "./hooks/useDocument";
 import { useFieldEdits } from "./hooks/useFieldEdits";
 import { useReprocessDocument } from "./hooks/useReprocessDocument";
 import { useReviewDocument } from "./hooks/useReviewDocument";
+import { useUploadBetterCopy } from "./hooks/useUploadBetterCopy";
 import {
+  ALLOWED_EXTENSIONS,
   DOC_TYPE_LABELS,
   docLabel,
   IN_PROGRESS,
@@ -79,7 +82,14 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
   const { error, setError, run } = useAction();
   const review = useReviewDocument(doc.id);
   const reprocess = useReprocessDocument();
-  const edits = useFieldEdits(doc.fields, (name, value) => review.correct.mutateAsync({ name, value }));
+  const edits = useFieldEdits(
+    doc.fields,
+    (name, value) => review.correct.mutateAsync({ name, value }),
+    (name) => invalidInputMessage(name, fieldLabel(doc.doc_type, name)),
+  );
+  const router = useRouter();
+  const betterCopy = useUploadBetterCopy(app.id);
+  const filePicker = useRef<HTMLInputElement>(null);
   const guard = useLeaveGuard(edits.unsaved.length > 0);
   const [showKeys, setShowKeys] = useState(false);
 
@@ -90,11 +100,39 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
 
   const fieldNames = new Set(doc.fields.map((f) => f.name));
   const docFlags = doc.flags.filter((f) => !f.field_name || !fieldNames.has(f.field_name));
-  const openErrors = doc.flags.filter((f) => !f.resolved && f.severity === "error").length;
   const openFieldFlags = (name: string) => doc.flags.filter((f) => f.field_name === name && !f.resolved);
   const missing = doc.fields.filter((f) => !f.final_value).length;
   const checking = doc.fields.filter((f) => f.final_value && openFieldFlags(f.name).length).length;
-  const edited = doc.fields.filter((f) => f.corrected).length;
+  const calculated = doc.fields.filter((f) => f.calculation && !f.corrected).length;
+  const edited = doc.fields.filter((f) => f.corrected);
+  const labelFor = (name: string) => fieldLabel(doc.doc_type, name);
+  const shownValue = (name: string, v: string | null | undefined) =>
+    v ? (MASKED.has(name) ? mask(v) : displayValue(name, v)) : "";
+  // What blocks approval, counted per field (a field with two red flags is one thing to deal with).
+  const redFields = new Set(
+    doc.flags.filter((f) => !f.resolved && f.severity === "error" && f.field_name && fieldNames.has(f.field_name)).map((f) => f.field_name),
+  );
+  const redDocChecks = docFlags.filter((f) => !f.resolved && f.severity === "error").length;
+  const attention = new Set([...redFields, ...edits.unsaved]).size + redDocChecks;
+  const warnings = doc.flags
+    .filter((f) => !f.resolved && f.severity === "warning")
+    .map((f) =>
+      f.field_name && f.message.startsWith(f.field_name)
+        ? labelFor(f.field_name) + f.message.slice(f.field_name.length)
+        : f.message,
+    );
+
+  /** Focus the next field (or document check) that blocks approval, after the last one jumped to; wraps round. */
+  const lastJump = useRef<HTMLElement | null>(null);
+  const jumpToNext = () => {
+    const targets = [...document.querySelectorAll<HTMLElement>("[data-attention='true']")];
+    if (!targets.length) return;
+    const at = lastJump.current ? targets.indexOf(lastJump.current) : -1;
+    const next = targets[(at + 1) % targets.length];
+    lastJump.current = next;
+    next.scrollIntoView({ block: "nearest" });
+    next.focus();
+  };
 
   // Where this document sits: in the application (documents) and in its checklist item (pages).
   const docs = app.documents;
@@ -170,7 +208,7 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
         {/* What was extracted, and the decision. */}
         <aside
           aria-label="Extracted details"
-          className="flex min-h-0 w-full flex-col bg-panel lg:w-[440px] xl:w-[480px] 2xl:w-[560px]"
+          className="flex min-h-0 w-full flex-col bg-panel lg:w-2/5 lg:max-w-[720px] lg:min-w-[440px]"
         >
           <header className="shrink-0 space-y-2 border-b border-line px-4 py-3">
             <div className="flex items-center gap-2">
@@ -195,7 +233,7 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
                 : officerChecks
                   ? "Nothing is extracted from this kind of document."
                   : doc.fields.length > 0
-                    ? summary(doc.fields.length, missing, checking, edited)
+                    ? summary(doc.fields.length, missing, checking, calculated, edited.length)
                     : doc.original_filename}
             </p>
             {showKeys && (
@@ -232,7 +270,7 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
           )}
 
           {/* Scrolls on its own; the decision bar is below it in the layout, so it never covers a field. */}
-          <div className="min-h-0 flex-1 overflow-y-auto">
+          <div data-scroll className="min-h-0 flex-1 overflow-y-auto">
             {reading && <ReadingState />}
 
             {doc.status === "failed" && (
@@ -240,8 +278,7 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
                 <div className="rounded-panel border border-neg-line bg-neg-soft px-3 py-2.5 text-data text-neg">
                   <p className="font-semibold">This document couldn&apos;t be read, so nothing was extracted.</p>
                   <p className="mt-0.5">
-                    Try reading it again. If it fails again, check the upload is a clear photo or scan of the whole
-                    page, then upload a better one from the application page.
+                    Upload a clear photo or scan of the whole page, or try reading this copy again.
                   </p>
                 </div>
                 {doc.error && (
@@ -251,9 +288,34 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
                   </details>
                 )}
                 {!appLocked && (
-                  <Button loading={reprocess.isPending} onClick={() => run(() => reprocess.mutateAsync(doc.id))}>
-                    Read the document again
-                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="primary"
+                      loading={betterCopy.isPending}
+                      onClick={() => filePicker.current?.click()}
+                      disabled={!doc.requirement}
+                    >
+                      Upload a better copy
+                    </Button>
+                    <Button loading={reprocess.isPending} onClick={() => run(() => reprocess.mutateAsync(doc.id))}>
+                      Read this copy again
+                    </Button>
+                    <input
+                      ref={filePicker}
+                      type="file"
+                      accept={ALLOWED_EXTENSIONS.join(",")}
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (!file || !doc.requirement) return;
+                        run(async () => {
+                          const created = await betterCopy.mutateAsync({ requirement: doc.requirement!, file });
+                          router.push(routes.document(created.id));
+                        });
+                      }}
+                    />
+                  </div>
                 )}
               </div>
             )}
@@ -272,7 +334,12 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
             )}
 
             {docFlags.length > 0 && (
-              <section aria-label="Document checks" className="border-b border-line">
+              <section
+                aria-label="Document checks"
+                className="border-b border-line outline-none focus-visible:bg-accent-soft/60"
+                tabIndex={-1}
+                data-attention={redDocChecks > 0 ? "true" : undefined}
+              >
                 <h3 className="border-b border-line bg-page px-4 py-1.5 text-xs font-semibold text-ink-2">
                   Document checks
                 </h3>
@@ -322,10 +389,16 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
             applicant={app.applicant_name || "the applicant"}
             editable={editable}
             appLocked={appLocked}
-            openErrors={openErrors}
+            attention={attention}
             unsaved={edits.unsaved.length}
-            edited={edited}
+            edits={edited.map((f) => ({
+              label: labelFor(f.name),
+              from: shownValue(f.name, f.normalized_value),
+              to: shownValue(f.name, f.final_value),
+            }))}
+            warnings={warnings}
             missing={missing}
+            onJump={jumpToNext}
             next={
               nextToReview
                 ? { href: routes.document(nextToReview.id), label: `Next: ${labelOf(nextToReview)}` }
@@ -366,11 +439,12 @@ function Workspace({ doc, app }: { doc: DocumentOut; app: App }) {
   );
 }
 
-function summary(total: number, missing: number, checking: number, edited: number) {
+function summary(total: number, missing: number, checking: number, calculated: number, edited: number) {
   const parts = [`${total - missing} of ${total} details extracted`];
+  if (calculated) parts.push(`${calculated} calculated`);
   if (checking) parts.push(`${checking} need${checking === 1 ? "s" : ""} checking`);
   if (edited) parts.push(`${edited} edited`);
-  return `${parts.join(", ")}. Nothing is approved until you approve the document.`;
+  return `${parts.join(", ")}. * marks a required field. Nothing is approved until you approve the document.`;
 }
 
 function ReadingState() {
@@ -400,7 +474,7 @@ function WorkspaceSkeleton() {
       </div>
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
         <div className="h-[60vh] bg-canvas lg:h-auto lg:flex-1" />
-        <div className="w-full space-y-2.5 bg-panel p-4 lg:w-[440px] xl:w-[480px] 2xl:w-[560px]">
+        <div className="w-full space-y-2.5 bg-panel p-4 lg:w-2/5 lg:max-w-[720px] lg:min-w-[440px]">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="h-4 rounded-ctl bg-sunken" />
           ))}

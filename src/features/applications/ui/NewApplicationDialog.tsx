@@ -57,6 +57,16 @@ export function NewApplicationDialog() {
     if (chosen?.category !== c && first) setProductKey(first.key);
   }
 
+  // Each time the dialog opens it starts fresh: an earlier "Creating…" (kept while the app opened the new
+  // application) or error must not carry over, or the button would spin and ignore clicks.
+  function start() {
+    create.reset();
+    setName("");
+    setReference("");
+    setQuery("");
+    setOpen(true);
+  }
+
   function submit(e: React.FormEvent) {
     e.preventDefault();
     create.mutate(
@@ -67,7 +77,7 @@ export function NewApplicationDialog() {
 
   return (
     <>
-      <button onClick={() => setOpen(true)} className="l-btn-primary">
+      <button onClick={start} className="l-btn-primary">
         <Plus aria-hidden className="h-4 w-4" />
         New application
       </button>

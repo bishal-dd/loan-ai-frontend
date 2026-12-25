@@ -20,8 +20,9 @@ const RISK_TONE: Record<Rating["risk"], Tone> = { low: "pos", medium: "caution",
  */
 export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   const locked = app.status === "approved" || app.status === "rejected";
-  const missingAtStart = app.checklist.some((c) => c.required && c.ai_reads && c.state === "missing");
-  const [editing, setEditing] = useState(!app.loan && !missingAtStart);
+  // The officer opened the form (to enter or change the loan). Kept apart from what the page shows by default,
+  // so the form appears as soon as the documents are in, not only if they were in when the page loaded.
+  const [opened, setEditing] = useState(false);
   const e = app.eligibility;
   const r = app.rating;
   const summarise = useSummariseRating(app.id);
@@ -32,6 +33,8 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
   // The rating reads the documents the system reads; a missing officer-checked document doesn't hold it back
   const missing = app.checklist.filter((c) => c.required && c.ai_reads && c.state === "missing").length;
   const waiting = missing > 0; // the rating needs the documents: until then, one line (the loan can still be entered)
+  // No loan yet and the documents are in: the form is the whole point of this section, so show it.
+  const editing = opened || (!app.loan && !waiting);
   const provisional = isProvisional(app);
   const loanLine = app.loan
     ? `${nu(app.loan.amount)} over ${+(app.loan.tenure_months / 12).toFixed(1)} years at ${app.loan.annual_rate}%`
@@ -61,7 +64,7 @@ export function RepaymentPanel({ app, run }: { app: Application; run: Run }) {
       </div>
 
       {editing && !locked ? (
-        <LoanForm app={app} run={run} onDone={() => setEditing(false)} onCancel={app.loan || waiting ? () => setEditing(false) : undefined} />
+        <LoanForm app={app} run={run} onDone={() => setEditing(false)} onCancel={opened && (app.loan || waiting) ? () => setEditing(false) : undefined} />
       ) : (
         !waiting &&
         e &&
